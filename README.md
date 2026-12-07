@@ -44,6 +44,22 @@ cd ~/Documents/nama-project && compare-git .
 3. Klik **Bandingkan**. Hasilnya berupa **pratinjau** yang tidak disimpan.
 4. Jika mau direview, isi **Judul MR** lalu klik **Simpan ke Daftar MR**. Komentar hanya bisa dibuat setelah disimpan.
 
+### Merge
+
+Tombol **Merge** pada MR yang masih Open menggabungkan source ke target dengan *merge commit*, lalu menandai MR selesai.
+
+- Centang **Push ke remote** agar hasilnya terkirim ke server. Tanpa itu, merge hanya ada di komputer ini.
+- Perubahan yang belum di-commit harus dibereskan dulu.
+- Jika konflik atau push ditolak (misalnya branch diproteksi), merge dibatalkan dan tidak ada yang berubah. Selesaikan konflik lewat terminal atau editor.
+- Jika source bertambah commit setelah direview, merge ditolak sampai MR dibuka ulang.
+
+### Membagikan MR ke AI
+
+Setiap MR yang sudah disimpan punya alamat sendiri, misalnya `http://127.0.0.1:7878/mr/3.md`. Isinya teks Markdown: repository, branch, commit, daftar file, komentar, dan diff.
+
+- **Salin link**: untuk AI yang jalan di komputer ini dan bisa menjalankan perintah (Claude Code, Cursor, dll.). Contoh perintahnya: `Review MR ini: curl http://127.0.0.1:7878/mr/3.md`.
+- **Salin isi MR**: untuk AI di web (ChatGPT, Claude.ai), karena mereka tidak bisa membuka alamat di komputer Anda.
+
 ### Daftar MR (riwayat review)
 
 - MR, komentar, dan tanda "sudah dilihat" tersimpan di SQLite, jadi tetap ada setelah reload atau restart.
@@ -104,6 +120,36 @@ Klik nama branch di kiri atas:
 - **Checkout** pindah ke branch yang dipilih. Memilih branch remote membuat branch lokal yang melacaknya.
 
 Aplikasi tidak pernah memakai `--force` atau membuang perubahan yang belum di-commit: jika bentrok, git menolak dan pesannya ditampilkan. Jika push ditolak karena tertinggal dari server, pull dulu lalu push lagi.
+
+## Docker (Linux)
+
+Compare Git memakai jaringan host dan hanya bisa diakses dari komputer ini di <http://127.0.0.1:7878>. Hentikan dulu `./compare-git` jika masih jalan di port yang sama.
+
+Jalankan dari folder repository ini:
+
+```bash
+mkdir -p ~/.config/compare-git     # sekali saja, agar tidak dibuat sebagai milik root
+docker compose up -d --build       # build sendiri
+docker compose pull && docker compose up -d   # atau: ambil image dari GitHub
+```
+
+Setelah itu container otomatis jalan lagi setelah komputer restart. Hentikan dengan `docker compose down`; data tidak ikut terhapus.
+
+Pengaturan lewat variabel lingkungan (atau file `.env`):
+
+| Variabel | Default | Keterangan |
+|---|---|---|
+| `PROJECTS_DIR` | `~/Documents` | folder berisi repository (path penuh) |
+| `PUID`, `PGID` | `1000` | isi dengan hasil `id -u` dan `id -g` |
+
+Hal yang berbeda dari menjalankan binary langsung:
+
+- File `~/.gitconfig` dan folder `~/.ssh` harus sudah ada. Keduanya hanya dibaca.
+- Hubungkan sekali ke server git dari terminal (misalnya `ssh -T git@github.com`) agar tercatat di `known_hosts`.
+- Git hook yang butuh program lain (Node, Python, dll.) tidak jalan di dalam container.
+- Remote HTTPS yang memakai credential helper dari host tidak bisa dipakai; gunakan SSH.
+
+Image `ghcr.io/aripbudiman/compare-git` dibuat otomatis oleh GitHub Actions setiap ada push ke `master`.
 
 ## Keamanan
 

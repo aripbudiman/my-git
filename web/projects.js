@@ -148,6 +148,13 @@ function leaveReview() {
   observer?.disconnect();
   $('result').hidden = true;
   $('reviewPanel').hidden = true;
+  syncURL();
+}
+
+// Alamat browser mengikuti MR yang sedang tampil, jadi bisa langsung disalin.
+function syncURL() {
+  const id = !$('compareView').hidden && state.review?.id;
+  history.replaceState(null, '', id ? `/mr/${id}` : '/');
 }
 
 async function selectProject(project) {
@@ -215,6 +222,7 @@ function showTab(name) {
   $('compareView').hidden = name !== 'compare';
   $('work').hidden = name !== 'work';
   document.body.classList.toggle('work-mode', name === 'work');
+  syncURL();
   loadStatus(); // juga mengisi angka di menu Perubahan Lokal
 
   if (name !== 'compare' || state.review) return;
@@ -304,6 +312,7 @@ function showReview(review) {
   $('mode').value = review.mode;
   $('reviewPanel').hidden = true;
   $('result').hidden = false;
+  syncURL();
   renderReviewBar();
   renderSummary();
   renderCommits();
@@ -320,8 +329,9 @@ function renderReviewBar() {
   $('reviewStatus').textContent = !id ? 'Pratinjau, belum disimpan' : done ? 'Selesai' : 'Open';
   $('reviewStatus').className = `pill ${id ? status : 'preview'}`;
   $('titleInput').hidden = $('saveMrBtn').hidden = !!id;
-  $('renameBtn').hidden = $('doneBtn').hidden = !id;
+  for (const name of ['copyLinkBtn', 'copyMrBtn', 'renameBtn', 'doneBtn']) $(name).hidden = !id;
   $('doneBtn').textContent = done ? 'Buka lagi' : 'Tandai selesai';
+  $('mergeBtn').hidden = !id || done || !state.cmp.ahead;
 }
 
 // Menjalankan permintaan yang menghasilkan review, lalu menampilkannya.
@@ -491,6 +501,63 @@ $('fetchBtn').onclick = async () => {
   else runCompare();
 };
 
+const shareURL = () => `${location.origin}/mr/${state.review.id}.md`;
+
+async function copyText(text, done) {
+  try {
+    await navigator.clipboard.writeText(await text);
+    showMessage(done);
+  } catch (err) {
+    showMessage(`Tidak bisa menyalin: ${err.message}`, true);
+  }
+}
+
+$('copyLinkBtn').onclick = () => copyText(shareURL(), `✓ Link disalin: ${shareURL()}`);
+$('copyMrBtn').onclick = () => copyText(fetch(shareURL()).then(async (res) => {
+  const body = await res.text();
+  if (!res.ok) throw new Error(body);
+  return body;
+}), '✓ Isi MR disalin. Tempel ke chat AI.');
+
+/* ---------- Merge ---------- */
+
+function mergeHint() {
+  $('mergeHint').textContent = $('mergePush').checked
+    ? 'Hasil merge langsung terkirim ke server.'
+    : 'Hanya di komputer ini. Server belum berubah sampai branch target di-push.';
+}
+
+$('mergeBtn').onclick = () => {
+  const { source, target } = state.review;
+  const { branches } = state.repo;
+  $('mergeSource').textContent = source;
+  $('mergeTarget').textContent = target;
+  const hasRemote = branches.some((b) => b.remote);
+  $('mergePush').disabled = !hasRemote;
+  // Target seperti origin/master berarti yang ingin diubah adalah server.
+  $('mergePush').checked = branches.some((b) => b.remote && b.name === target);
+  mergeHint();
+  $('mergeDialog').showModal();
+};
+$('mergePush').onchange = mergeHint;
+$('mergeCancel').onclick = () => $('mergeDialog').close();
+$('mergeConfirm').onclick = async () => {
+  const { id, target } = state.review;
+  const data = { id, expect: state.cmp.to, push: $('mergePush').checked };
+  $('mergeDialog').close();
+  let merged = false;
+  await busy($('mergeBtn'), 'Menjalankan merge…', async () => {
+    await post('review/merge', data);
+    merged = true;
+  });
+  if (!merged) return;
+  await reloadRepo();
+  refreshSide(state.project);
+  if (state.review?.id !== id) return;
+  await openReview(id);
+  showMessage(data.push ? `✓ Sudah di-merge ke ${target} dan di-push.` : `✓ Sudah di-merge di komputer ini. Branch target belum di-push.`);
+};
+
 $('saveMrBtn').onclick = saveAsMR;
 $('titleInput').onkeydown = (e) => { if (e.key === 'Enter') saveAsMR(); };
 $('renameBtn').onclick = renameReview;
@@ -512,6 +579,7 @@ $('doneBtn').onclick = async () => {
 /* ---------- Start ---------- */
 
 async function start() {
+  const shared = Number(location.pathname.match(/^\/mr\/(\d+)$/)?.[1]);
   try {
     await importOldData();
     await loadProjects();
@@ -521,6 +589,17 @@ async function start() {
     if (fromCLI) {
       history.replaceState(null, '', location.pathname);
       initial = await addProject(fromCLI);
+    }
+    if (shared) {
+      const { project } = await api('review/project', { id: shared });
+      const owner = projects.find((p) => p.id === project);
+      if (owner) {
+        initial = owner;
+        ui.tabs[project] = 'compare';
+        ui.review[project] = shared;
+        ui.expanded[project] = true;
+        delete ui.preview[project];
+      }
     }
     await selectProject(initial || null);
   } catch (err) {

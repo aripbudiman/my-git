@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Compare Git</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="/style.css">
 </head>
 <body class="flex items-start">
   <div id="sidebar" class="sticky top-0 z-2 flex h-screen w-72 shrink-0 flex-col border-r border-line bg-side">
@@ -73,8 +73,11 @@
           <input id="titleInput" class="max-w-xl min-w-56 flex-1" type="text" maxlength="200" placeholder="Judul MR (wajib untuk disimpan)">
           <button id="saveMrBtn" class="primary">Simpan ke Daftar MR</button>
           <span class="spacer"></span>
+          <button id="copyLinkBtn" title="Link yang bisa dibaca AI di komputer ini">Salin link</button>
+          <button id="copyMrBtn" title="Salin seluruh isi MR (diff dan komentar) untuk ditempel ke chat AI">Salin isi MR</button>
           <button id="renameBtn">Ubah judul</button>
           <button id="doneBtn"></button>
+          <button id="mergeBtn" class="primary">Merge</button>
         </div>
         <section id="summary"></section>
         <nav id="tabs">
@@ -191,8 +194,19 @@
     </div>
   </dialog>
 
-  <script src="app.js"></script>
-  <script src="work.js"></script>
-  <script src="projects.js"></script>
+  <dialog id="mergeDialog" class="m-auto w-[min(460px,92vw)] rounded-xl border border-line bg-bg p-4 text-fg shadow-2xl backdrop:bg-black/50">
+    <strong class="text-base">Merge branch</strong>
+    <p class="mt-2 wrap-anywhere">Gabungkan <strong id="mergeSource"></strong> ke <strong id="mergeTarget"></strong>.</p>
+    <label class="mt-3 flex items-center gap-2"><input id="mergePush" type="checkbox"> Push ke remote setelah merge</label>
+    <p id="mergeHint" class="mt-2 text-xs text-muted"></p>
+    <div class="row mt-4 justify-end">
+      <button id="mergeCancel">Batal</button>
+      <button id="mergeConfirm" class="primary">Merge</button>
+    </div>
+  </dialog>
+
+  <script src="/app.js"></script>
+  <script src="/work.js"></script>
+  <script src="/projects.js"></script>
 </body>
 </html>

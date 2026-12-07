@@ -192,6 +192,11 @@ func newServer(store *Store) (http.Handler, error) {
 		return push(ctx, repo)
 	})))
 	store.routes(mux)
+	page, err := fs.ReadFile(static, "index.html")
+	if err != nil {
+		return nil, err
+	}
+	mux.HandleFunc("GET /mr/{id}", store.shareHandler(page))
 	return localOnly(mux), nil
 }
 

@@ -430,6 +430,17 @@ func (s *Store) routes(mux *http.ServeMux) {
 		}
 		return s.reviews(r.Context(), id)
 	}))
+	mux.HandleFunc("/api/review/project", api(func(r *http.Request) (any, error) {
+		id, err := queryID(r, "id")
+		if err != nil {
+			return nil, err
+		}
+		review, err := s.review(r.Context(), id)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]int64{"project": review.ProjectID}, nil
+	}))
 	mux.HandleFunc("/api/review/compare", api(post(func(ctx context.Context, req struct {
 		Project int64  `json:"project"`
 		Source  string `json:"source"`
@@ -444,6 +455,13 @@ func (s *Store) routes(mux *http.ServeMux) {
 	})))
 	mux.HandleFunc("/api/review/save", api(post(func(ctx context.Context, req reviewUpdate) (any, error) {
 		return ok, s.saveReview(ctx, req)
+	})))
+	mux.HandleFunc("/api/review/merge", api(post(func(ctx context.Context, req struct {
+		ID     int64  `json:"id"`
+		Expect string `json:"expect"`
+		Push   bool   `json:"push"`
+	}) (any, error) {
+		return ok, s.mergeReview(ctx, req.ID, req.Expect, req.Push)
 	})))
 	mux.HandleFunc("/api/review/delete", api(post(func(ctx context.Context, req idRequest) (any, error) {
 		return ok, s.deleteReview(ctx, req.ID)
