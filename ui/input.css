@@ -1,0 +1,190 @@
+/* Sumber UI. Hasil build ada di web/style.css: jalankan `npm run css` setelah mengubah class. */
+@import "tailwindcss" source(none);
+@source "../web/index.html";
+@source "../web/*.js";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-head: var(--header);
+  --color-side: var(--side);
+  --color-fg: var(--text);
+  --color-muted: var(--muted);
+  --color-line: var(--border);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-info: var(--info);
+  --color-ok: var(--green);
+  --color-bad: var(--red);
+  --color-add: var(--add);
+  --color-add-strong: var(--add-strong);
+  --color-del: var(--del);
+  --color-del-strong: var(--del-strong);
+  --color-hunk: var(--hunk);
+  --color-note: var(--note);
+}
+
+:root {
+  --bg: #ffffff; --panel: #f6f8fa; --text: #1f2328; --muted: #656d76; --border: #d8dee4;
+  --accent: #0969da; --add: #e6ffec; --add-strong: #abf2bc; --del: #ffebe9; --del-strong: #ffc1c0;
+  --hunk: #ddf4ff; --note: #fff8c5; --green: #1a7f37; --red: #cf222e;
+  --on-accent: #fff; --header: var(--panel); --info: var(--accent); --highlight: rgba(68, 147, 248, .16);
+  --lane-source: #1a7f37; --lane-target: #8250df; --side: #ffffff;
+}
+:root[data-theme="dark"] {
+  --bg: #06142b; --panel: #1a263d; --text: #f1f5fb; --muted: #94a3bd; --border: #2a3a58;
+  --accent: #fcc419; --on-accent: #06142b; --add: #0b2e33; --add-strong: #17594a; --del: #2b1a30; --del-strong: #7a2f3f;
+  --hunk: #0c2748; --note: #2c2a22; --green: #3fd08f; --red: #ff6b6b;
+  --header: #030c1c; --info: #38bdf8; --highlight: rgba(56, 189, 248, .16);
+  --lane-source: #fcc419; --lane-target: #38bdf8; --side: var(--header);
+  color-scheme: dark;
+}
+
+@layer base {
+  body { @apply bg-bg text-fg text-sm leading-normal; }
+  button, input:not([type="checkbox"]), select, textarea {
+    @apply rounded-md border border-line bg-bg px-3 py-1.5 outline-none transition-colors;
+  }
+  input:not([type="checkbox"]):focus, select:focus, textarea:focus { @apply border-accent ring-2 ring-accent/25; }
+  input[type="checkbox"] { @apply size-3.5 align-middle accent-accent; }
+  button { @apply cursor-pointer bg-panel font-medium; }
+  button:hover:not(:disabled) { @apply border-accent; }
+  button:focus-visible { @apply ring-2 ring-accent/40; }
+  button:disabled { @apply cursor-not-allowed opacity-45; }
+  summary { @apply mb-1.5 cursor-pointer; }
+  h3 { @apply mt-5 mb-2 text-sm font-semibold first:mt-0; }
+}
+
+@layer components {
+  .primary { @apply border-accent bg-accent font-semibold text-on-accent hover:brightness-110; }
+  .ghost { @apply border-transparent bg-transparent; }
+  .small { @apply px-2 py-0.5 text-xs; }
+  .row { @apply flex flex-wrap items-center gap-2; }
+  .spacer { @apply flex-1; }
+  .muted { @apply text-muted; }
+  .ok, .plus { @apply text-ok; }
+  .bad, .minus { @apply text-bad; }
+  .warn { @apply text-accent; }
+  .badge { @apply inline-block min-w-5 rounded-full bg-line px-1.5 text-center text-xs font-medium text-fg; }
+  .badge:empty { @apply hidden; }
+  .pill { @apply inline-block rounded-full border border-current px-2 text-xs; }
+  .pill.open { @apply text-ok; }
+  .pill.done { @apply text-muted; }
+  .pill.preview { @apply border-dashed text-muted; }
+
+  /* Sidebar: pohon project */
+  .icon { @apply size-6 shrink-0; }
+  .project { @apply mb-1 flex cursor-pointer items-center gap-3.5 rounded-md px-3 py-3 hover:bg-panel; }
+  .project.current { @apply bg-accent/10 font-medium text-accent hover:bg-accent/15; }
+  .project .name { @apply min-w-0 flex-1 truncate; }
+  .project.missing { @apply text-bad; }
+  .project.missing .name { @apply line-through; }
+  .project .remove { @apply invisible border-transparent bg-transparent px-1.5 py-0 text-xs text-muted; }
+  .project:hover .remove, .project .remove:focus-visible { @apply visible; }
+  .chevron { @apply shrink-0 border-transparent bg-transparent px-1 py-0 text-muted; }
+  .tree { @apply mb-2; }
+  /* Teks submenu sejajar dengan nama project (padding + ikon + jarak). */
+  .nav-item { @apply mb-0.5 flex cursor-pointer items-center gap-2.5 rounded-md py-2 pr-3 pl-12.5 hover:bg-panel; }
+  .nav-item .name { @apply min-w-0 flex-1 truncate; }
+  .nav-item.active { @apply bg-accent/10 font-medium text-accent; }
+  .nav-item .badge, .project .badge { @apply bg-accent/20 text-accent; }
+  .sub { @apply py-1.5 pl-14 text-[13px] text-muted; }
+  .dot { @apply size-2 shrink-0 rounded-full bg-ok; }
+  .dot.done { @apply bg-muted/60; }
+  .side-action { @apply flex w-full items-center gap-3.5 border-transparent bg-transparent px-3 py-2.5 text-left hover:bg-panel; }
+
+  /* Daftar MR */
+  .review-item { @apply mt-2 flex cursor-pointer flex-wrap items-center gap-3 rounded-lg border border-line px-4 py-3 shadow-xs transition-colors hover:border-accent; }
+  .review-item .info { @apply min-w-56 flex-1 wrap-anywhere; }
+  #compareBar label { @apply flex min-w-56 flex-1 items-center gap-2 text-muted; }
+  #compareBar label input { @apply min-w-0 flex-1 text-fg; }
+  #message { @apply mx-4 mt-3 rounded-md border border-line bg-panel px-4 py-2.5 whitespace-pre-wrap; }
+  #message.error { @apply border-bad text-bad; }
+  #summary { @apply flex flex-wrap items-baseline gap-x-5 gap-y-1 px-4 pt-3; }
+  .network { @apply inline-block max-w-full rounded-lg border border-line px-6 py-5 shadow-xs; }
+  .network svg { @apply mb-3 h-auto max-w-full; }
+  .network svg text { fill: var(--text); font-size: 9px; }
+  #tabs { @apply flex gap-1 border-b border-line px-4 pt-3; }
+  #tabs button { @apply -mb-px rounded-none border-0 border-b-2 border-transparent bg-transparent text-muted; }
+  #tabs button.active { @apply border-accent text-fg; }
+
+  /* Daftar file & diff */
+  .file-side { @apply sticky top-0 h-screen w-72 shrink-0 overflow-auto border-r border-line p-3; }
+  .dir { @apply mt-2 text-xs text-muted wrap-anywhere; }
+  .file-item { @apply flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 hover:bg-panel; }
+  .file-item .name { @apply min-w-0 flex-1 wrap-anywhere; }
+  .file-item.viewed .name { @apply text-muted line-through; }
+  .file-item.conflict .name { @apply text-bad; }
+  .file-item.selected { @apply bg-panel; box-shadow: inset 3px 0 0 var(--accent); }
+  .status { @apply w-3 shrink-0 font-bold; }
+  .status.A, .status.\? { @apply text-ok; }
+  .status.D, .status.U { @apply text-bad; }
+  .status.M, .status.T { color: #bf8700; }
+  .status.R, .status.C { @apply text-info; }
+  .stat { @apply text-xs whitespace-nowrap; }
+
+  .file { @apply mb-4 rounded-lg border border-line shadow-xs; }
+  .file-head { @apply sticky top-0 z-1 flex items-center gap-2 rounded-t-lg border-b border-line bg-panel px-3 py-2; }
+  .file-head .path { @apply flex-1 cursor-pointer font-mono text-[13px] wrap-anywhere; }
+  .file-body { @apply min-h-8 overflow-x-auto; }
+  .file-body > .muted { @apply px-3 py-2; }
+  .file-body pre { @apply px-3 py-2 text-xs; }
+
+  table.diff { @apply w-full border-collapse font-mono text-xs leading-relaxed; tab-size: 4; }
+  table.diff td { @apply px-2 align-top; }
+  table.diff td.num { @apply w-[1%] min-w-11 cursor-pointer text-right whitespace-nowrap text-muted select-none; }
+  table.diff td.num:not(:empty):hover { @apply bg-accent text-on-accent; }
+  table.diff td.code { @apply whitespace-pre-wrap wrap-anywhere; }
+  table.diff.split td.code { @apply w-1/2; }
+  table.diff tr.hunk td { @apply bg-hunk px-2 py-1 text-muted; }
+  table.diff td.add { @apply bg-add; }
+  table.diff td.del { @apply bg-del; }
+  table.diff td.empty { @apply bg-panel; }
+  td.add mark { @apply bg-add-strong text-inherit; }
+  td.del mark { @apply bg-del-strong text-inherit; }
+  table.diff tr.note-row td { @apply bg-note px-3 py-2 font-sans text-[13px]; }
+  table.diff td.selecting, table.diff td.selected { box-shadow: inset 0 0 0 100vmax rgba(212, 160, 0, .28); }
+  td.num.commented:first-child, td.num.commented + td.code + td.num.commented { border-left: 3px solid #d4a000; }
+  tr.note-row .range { @apply mb-1 text-xs text-muted; }
+  tr.note-row .text { @apply whitespace-pre-wrap; }
+  tr.note-row textarea { @apply mb-1.5 block min-h-18 w-full; }
+  table.diff.snippet td.num { @apply cursor-default; }
+  table.diff.snippet td.num:not(:empty):hover { @apply bg-transparent text-muted; }
+  table.diff.snippet td.code.hl { box-shadow: inset 4px 0 0 var(--accent), inset 0 0 0 100vmax var(--highlight); }
+
+  /* Commit & komentar */
+  .commit { @apply mb-1.5 cursor-pointer rounded-lg border border-line px-3 py-2 hover:border-accent; }
+  .commit pre { @apply mt-1.5 text-xs whitespace-pre-wrap text-muted; }
+  .thread-card { @apply mt-3.5 overflow-hidden rounded-lg border border-line shadow-xs; }
+  .thread-head { @apply flex flex-wrap items-center gap-2 border-b border-line bg-panel px-3 py-2; }
+  .thread-head code { @apply font-bold wrap-anywhere; }
+  .thread-card .file-body { @apply min-h-0 border-b border-line; }
+  .thread-card > .thread { @apply px-3.5 py-2.5; }
+  .thread { @apply font-sans; }
+  .message { @apply mb-2.5 flex gap-2.5; }
+  .message .text { @apply whitespace-pre-wrap wrap-anywhere; }
+  .avatar { @apply grid size-7 shrink-0 place-items-center rounded-full bg-accent font-bold text-on-accent; }
+  .actions { @apply flex flex-wrap items-start gap-1.5; }
+  .actions textarea.reply { @apply min-h-9 min-w-52 flex-1 resize-y; }
+  .changed { @apply mb-2.5 text-[13px]; }
+
+  .dir-item { @apply flex cursor-pointer items-center justify-between gap-2 px-3 py-1.5 hover:bg-panel; }
+  .work-head { @apply mt-3 mb-1 flex items-center justify-between font-semibold; }
+
+  .menu-label { @apply mt-3 mb-1 truncate text-xs font-semibold text-muted; }
+  .branch-item { @apply flex cursor-pointer items-center gap-2 rounded-md border-transparent bg-transparent px-2 py-1 text-left font-normal hover:bg-panel; }
+  .branch-item .name { @apply min-w-0 flex-1 truncate; }
+  .branch-item.current { @apply font-semibold text-accent opacity-100; }
+
+  body.work-mode #main { @apply flex h-screen flex-col; }
+}
+
+@media (max-width: 800px) {
+  body { display: block; }
+  #sidebar { position: static; width: auto; height: auto; max-height: 60vh; }
+  #tab-files, #work { display: block; }
+  .file-side { position: static; width: auto; height: 15rem; }
+  #workSide { width: auto; height: 70vh; }
+  body.work-mode #main { display: block; height: auto; }
+}

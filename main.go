@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -93,15 +94,6 @@ func handleRepo(r *http.Request) (any, error) {
 	return repoInfo(r.Context(), r.URL.Query().Get("path"))
 }
 
-func handleCompare(r *http.Request) (any, error) {
-	q := r.URL.Query()
-	repo, err := repoRoot(r.Context(), q.Get("path"))
-	if err != nil {
-		return nil, err
-	}
-	return compare(r.Context(), repo, q.Get("source"), q.Get("target"), q.Get("mode") == "direct")
-}
-
 func handleCommit(r *http.Request) (any, error) {
 	q := r.URL.Query()
 	repo, err := repoRoot(r.Context(), q.Get("path"))
@@ -158,11 +150,13 @@ func localOnly(next http.Handler) http.Handler {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
+		// Situs lain tidak boleh memuat aplikasi di iframe (clickjacking tombol Push).
+		w.Header().Set("X-Frame-Options", "DENY")
 		next.ServeHTTP(w, r)
 	})
 }
 
-func newServer() (http.Handler, error) {
+func newServer(store *Store) (http.Handler, error) {
 	static, err := fs.Sub(webFS, "web")
 	if err != nil {
 		return nil, err
@@ -171,10 +165,33 @@ func newServer() (http.Handler, error) {
 	mux.Handle("/", http.FileServer(http.FS(static)))
 	mux.HandleFunc("/api/browse", api(handleBrowse))
 	mux.HandleFunc("/api/repo", api(handleRepo))
-	mux.HandleFunc("/api/compare", api(handleCompare))
 	mux.HandleFunc("/api/commit", api(handleCommit))
 	mux.HandleFunc("/api/diff", api(handleDiff))
 	mux.HandleFunc("/api/fetch", api(handleFetch))
+	mux.HandleFunc("/api/status", api(handleStatus))
+	mux.HandleFunc("/api/workdiff", api(handleWorkDiff))
+	mux.HandleFunc("/api/stage", api(action(func(ctx context.Context, repo string, req actionRequest) error {
+		return stage(ctx, repo, req.Paths)
+	})))
+	mux.HandleFunc("/api/unstage", api(action(func(ctx context.Context, repo string, req actionRequest) error {
+		return unstage(ctx, repo, req.Paths)
+	})))
+	mux.HandleFunc("/api/create-commit", api(action(func(ctx context.Context, repo string, req actionRequest) error {
+		return createCommit(ctx, repo, req.Summary, req.Body)
+	})))
+	mux.HandleFunc("/api/pull", api(action(func(ctx context.Context, repo string, _ actionRequest) error {
+		return pull(ctx, repo)
+	})))
+	mux.HandleFunc("/api/checkout", api(action(func(ctx context.Context, repo string, req actionRequest) error {
+		return checkout(ctx, repo, req.Branch, req.Remote)
+	})))
+	mux.HandleFunc("/api/branch", api(action(func(ctx context.Context, repo string, req actionRequest) error {
+		return newBranch(ctx, repo, req.Branch)
+	})))
+	mux.HandleFunc("/api/push", api(action(func(ctx context.Context, repo string, _ actionRequest) error {
+		return push(ctx, repo)
+	})))
+	store.routes(mux)
 	return localOnly(mux), nil
 }
 
@@ -198,6 +215,7 @@ func openBrowser(url string) {
 func main() {
 	port := flag.Int("port", 7878, "port server lokal")
 	noOpen := flag.Bool("no-open", false, "jangan buka browser otomatis")
+	dbPath := flag.String("db", "", "file database SQLite (default: ~/.config/compare-git/data.db)")
 	flag.Usage = func() {
 		fmt.Fprintln(os.Stderr, "Pemakaian: compare-git [opsi] [folder-repository]")
 		flag.PrintDefaults()
@@ -207,7 +225,18 @@ func main() {
 	if _, err := exec.LookPath("git"); err != nil {
 		log.Fatal("git tidak ditemukan di PATH")
 	}
-	server, err := newServer()
+	if *dbPath == "" {
+		path, err := defaultDBPath()
+		if err != nil {
+			log.Fatal(err)
+		}
+		*dbPath = path
+	}
+	store, err := openStore(*dbPath)
+	if err != nil {
+		log.Fatal(err)
+	}
+	server, err := newServer(store)
 	if err != nil {
 		log.Fatal(err)
 	}
