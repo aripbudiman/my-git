@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Compare Git</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="row">
+      <strong class="logo">Compare Git</strong>
+      <input id="repoPath" type="text" placeholder="Path folder repository, contoh: /home/saya/project" spellcheck="false">
+      <button id="openBtn">Buka</button>
+      <button id="browseBtn">Pilih folder…</button>
+      <select id="recent" title="Repository terakhir dibuka"></select>
+      <button id="themeBtn" title="Ganti tema">◐</button>
+    </div>
+    <div class="row" id="compareBar" hidden>
+      <label>Source (A)<input id="source" list="branches" spellcheck="false" placeholder="branch yang direview"></label>
+      <button id="swapBtn" title="Tukar source dan target">⇄</button>
+      <label>Target (B)<input id="target" list="branches" spellcheck="false" placeholder="tujuan merge"></label>
+      <datalist id="branches"></datalist>
+      <select id="mode" title="Cara menghitung diff">
+        <option value="mr">Seperti Merge Request (A...B)</option>
+        <option value="direct">Langsung (A..B)</option>
+      </select>
+      <button id="compareBtn" class="primary">Bandingkan</button>
+      <button id="fetchBtn" title="git fetch --all --prune">Fetch</button>
+    </div>
+  </header>
+
+  <div id="message" hidden></div>
+
+  <main id="result" hidden>
+    <section id="summary"></section>
+    <nav id="tabs">
+      <button data-tab="overview">Overview <span id="noteCount" class="badge"></span></button>
+      <button data-tab="files" class="active">Perubahan <span id="fileCount" class="badge"></span></button>
+      <button data-tab="commits">Commit <span id="commitCount" class="badge"></span></button>
+    </nav>
+
+    <section id="tab-files">
+      <aside>
+        <input id="fileFilter" type="search" placeholder="Cari file…">
+        <div id="fileList"></div>
+      </aside>
+      <div id="content">
+        <div id="commitBanner" hidden></div>
+        <div id="toolbar">
+          <select id="view">
+            <option value="unified">Unified</option>
+            <option value="split">Side by side</option>
+          </select>
+          <select id="context">
+            <option value="3">3 baris konteks</option>
+            <option value="10">10 baris konteks</option>
+            <option value="100000">Seluruh file</option>
+          </select>
+          <label class="check"><input id="ignoreWs" type="checkbox"> Abaikan spasi</label>
+          <span id="viewedInfo"></span>
+        </div>
+        <div id="diffs"></div>
+      </div>
+    </section>
+
+    <section id="tab-commits" hidden></section>
+
+    <section id="tab-overview" hidden>
+      <div class="row">
+        <select id="noteFilter">
+          <option value="all">Semua komentar</option>
+          <option value="open">Belum selesai</option>
+          <option value="resolved">Sudah selesai</option>
+        </select>
+        <span id="noteSummary" class="muted"></span>
+        <span class="spacer"></span>
+        <button id="copyNotes">Salin sebagai Markdown</button>
+        <button id="downloadNotes">Unduh .md</button>
+      </div>
+      <div id="notesList"></div>
+    </section>
+  </main>
+
+  <dialog id="browser">
+    <div class="row">
+      <button id="upBtn">↑ Naik</button>
+      <code id="browsePath"></code>
+    </div>
+    <div id="dirList"></div>
+    <div class="row end">
+      <button id="closeBrowser">Batal</button>
+      <button id="useDir" class="primary">Buka folder ini</button>
+    </div>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
