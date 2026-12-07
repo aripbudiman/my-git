@@ -3,7 +3,10 @@
 const $ = (id) => document.getElementById(id);
 
 const state = {
+  project: null,   // project yang dipilih di sidebar
   repo: null,      // respons /api/repo
+  review: null,    // MR yang sedang dibuka (tersimpan di server)
+  token: 0,        // berubah saat pindah project/MR, agar respons lama diabaikan
   cmp: null,       // hasil compare
   range: null,     // {from, to, files} yang sedang ditampilkan
   labels: null,    // {source, target}
@@ -37,6 +40,17 @@ async function api(path, params, options = {}) {
   return data;
 }
 
+const post = (path, data) => api(path, {}, { method: 'POST', body: JSON.stringify(data) });
+
+// Simpan komentar / status dilihat ke database, berurutan agar yang terbaru menang.
+let saving = Promise.resolve();
+function saveReview(data) {
+  if (!state.review.id) return; // pratinjau: disimpan saat dijadikan MR
+  const body = { id: state.review.id, ...JSON.parse(JSON.stringify(data)) };
+  saving = saving.then(() => post('review/save', body))
+    .catch((err) => showMessage(`Gagal menyimpan: ${err.message}`, true));
+}
+
 function showMessage(text, isError) {
   const box = $('message');
   box.hidden = !text;
@@ -59,83 +73,7 @@ async function busy(button, text, fn) {
 
 const fmtDate = (iso) => new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 
-/* ---------- Repository & branch ---------- */
-
-async function openRepo(path) {
-  await busy($('openBtn'), 'Membuka repository…', async () => {
-    const repo = await api('repo', { path });
-    state.cmp = null;
-    $('result').hidden = true;
-    applyRepo(repo);
-
-    const recent = [repo.path, ...store.get('recent', []).filter((p) => p !== repo.path)].slice(0, 10);
-    store.set('recent', recent);
-    renderRecent();
-  });
-}
-
-function applyRepo(repo) {
-  state.repo = repo;
-  $('repoPath').value = repo.path;
-  $('compareBar').hidden = false;
-  $('branches').replaceChildren(...repo.branches.map((b) =>
-    el('option', { value: b.name }, `${b.remote ? 'remote' : 'lokal'} · ${b.author} · ${fmtDate(b.date)}`)));
-
-  const saved = store.get(`pair:${repo.path}`, {});
-  const names = repo.branches.map((b) => b.name);
-  const current = repo.current.replace('refs/heads/', '');
-  const main = ['origin/main', 'origin/master', 'origin/develop', 'main', 'master', 'develop']
-    .find((n) => names.includes(n));
-  $('source').value = names.includes(saved.source) ? saved.source : current;
-  $('target').value = names.includes(saved.target) ? saved.target : main || '';
-}
-
-function renderRecent() {
-  const recent = store.get('recent', []);
-  $('recent').replaceChildren(
-    el('option', { value: '' }, 'Terakhir dibuka…'),
-    ...recent.map((p) => el('option', { value: p, title: p }, p.split(/[/\\]/).pop())));
-}
-
-async function browse(path) {
-  try {
-    const data = await api('browse', { path });
-    $('browsePath').textContent = data.path;
-    $('upBtn').onclick = () => browse(data.parent);
-    $('useDir').disabled = !data.isRepo;
-    $('useDir').onclick = () => { $('browser').close(); openRepo(data.path); };
-    $('dirList').replaceChildren(...data.dirs.map((d) => el('div', {
-      class: 'dir-item',
-      onclick: () => {
-        if (d.isRepo) { $('browser').close(); openRepo(d.path); } else browse(d.path);
-      },
-    }, el('span', {}, `📁 ${d.name}`), d.isRepo && el('span', { class: 'ok' }, 'git repo'))));
-    if (!$('browser').open) $('browser').showModal();
-  } catch (err) {
-    alert(err.message);
-  }
-}
-
 /* ---------- Compare ---------- */
-
-async function runCompare() {
-  const source = $('source').value.trim();
-  const target = $('target').value.trim();
-  if (!source || !target) return showMessage('Pilih branch source dan target dulu.', true);
-
-  await busy($('compareBtn'), 'Membandingkan…', async () => {
-    const cmp = await api('compare', { path: state.repo.path, source, target, mode: $('mode').value });
-    state.cmp = cmp;
-    state.labels = { source, target };
-    store.set(`pair:${state.repo.path}`, { source, target });
-    $('result').hidden = false;
-    renderSummary();
-    renderCommits();
-    renderNotes();
-    showRange(cmp, null);
-    switchTab(getNotes().length ? 'overview' : 'files');
-  });
-}
 
 function svg(tag, attrs, text) {
   const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -147,7 +85,7 @@ function svg(tag, attrs, text) {
 // Gambar percabangan: merge base -> target (atas) dan source (bawah).
 function forkGraph() {
   const { cmp, labels } = state;
-  const root = svg('svg', { width: 420, height: 100, viewBox: '0 0 420 100' });
+  const root = svg('svg', { width: 840, height: 200, viewBox: '0 0 420 100' });
   const lane = (y, count, color, name) => {
     root.append(svg('path', { d: `M40 50 C 70 50, 70 ${y}, 100 ${y} L 250 ${y}`, fill: 'none', stroke: color, 'stroke-width': 2 }));
     const dots = Math.min(count, 6);
@@ -158,8 +96,8 @@ function forkGraph() {
     root.append(svg('text', { x: 262, y: y - 2 }, label));
     root.append(svg('text', { x: 262, y: y + 12 }, `+${count} commit`));
   };
-  lane(22, cmp.behind, '#8250df', labels.target);
-  lane(76, cmp.ahead, '#1a7f37', labels.source);
+  lane(22, cmp.behind, 'var(--lane-target)', labels.target);
+  lane(76, cmp.ahead, 'var(--lane-source)', labels.source);
   root.append(svg('circle', { cx: 40, cy: 50, r: 6, fill: '#8d96a0' }));
   root.append(svg('text', { x: 4, y: 74 }, cmp.mergeBase ? cmp.mergeBase.slice(0, 8) : 'tanpa base'));
   return root;
@@ -177,13 +115,15 @@ function renderSummary() {
       : el('div', { class: 'ok' }, '✓ Bisa di-merge tanpa konflik');
   }
 
-  $('summary').replaceChildren(forkGraph(), el('div', { class: 'info' },
+  $('tab-network').replaceChildren(el('div', { class: 'network' }, forkGraph(),
+    el('div', { class: 'muted' }, `${labels.source}: ${cmp.ahead} commit baru · ${labels.target}: ${cmp.behind} commit belum ada di source`)));
+  $('summary').replaceChildren(
     el('div', {}, el('strong', {}, labels.source), ' → ', el('strong', {}, labels.target)),
     el('div', {}, `${cmp.files.length} file berubah  `,
       el('span', { class: 'plus' }, `+${added}`), '  ',
       el('span', { class: 'minus' }, `−${deleted}`)),
     el('div', { class: 'muted' }, `${cmp.ahead} commit baru, tertinggal ${cmp.behind} commit dari target`),
-    merge));
+    merge || '');
   $('commitCount').textContent = cmp.ahead;
 }
 
@@ -206,7 +146,9 @@ function renderCommits() {
 
 async function showCommit(commit) {
   try {
+    const token = state.token;
     const data = await api('commit', { path: state.repo.path, hash: commit.hash });
+    if (token !== state.token) return;
     showRange(data, commit);
     switchTab('files');
     window.scrollTo(0, 0);
@@ -217,13 +159,18 @@ async function showCommit(commit) {
 
 function switchTab(name) {
   for (const btn of $('tabs').children) btn.classList.toggle('active', btn.dataset.tab === name);
-  for (const tab of ['overview', 'files', 'commits']) $(`tab-${tab}`).hidden = tab !== name;
+  for (const tab of ['overview', 'files', 'commits', 'network']) $(`tab-${tab}`).hidden = tab !== name;
 }
 
 /* ---------- File & diff ---------- */
 
 // File yang sudah dilihat diingat per isi diff (from..to), jadi reset jika branch berubah.
-const viewedKey = () => `viewed:${state.repo.path}:${state.range.from}:${state.range.to}`;
+const viewedKey = () => `${state.range.from}:${state.range.to}`;
+const getViewed = () => new Set(state.review.viewed[viewedKey()] || []);
+function setViewed(paths) {
+  state.review.viewed[viewedKey()] = [...paths];
+  saveReview({ viewed: state.review.viewed });
+}
 
 let observer = null;
 
@@ -242,7 +189,7 @@ function showRange(range, commit) {
 
 function renderFiles() {
   const { files } = state.range;
-  const viewed = new Set(store.get(viewedKey(), []));
+  const viewed = getViewed();
   const filter = $('fileFilter').value.toLowerCase();
   const visible = files.filter((f) => f.path.toLowerCase().includes(filter))
     .sort((a, b) => a.path.localeCompare(b.path));
@@ -291,7 +238,7 @@ function renderFiles() {
 }
 
 function updateViewedInfo() {
-  const viewed = new Set(store.get(viewedKey(), []));
+  const viewed = getViewed();
   const done = state.range.files.filter((f) => viewed.has(f.path)).length;
   $('viewedInfo').textContent = `${done}/${state.range.files.length} file sudah direview`;
 }
@@ -305,9 +252,9 @@ function fileCard(file, isViewed) {
     type: 'checkbox',
     checked: isViewed,
     onchange: () => {
-      const viewed = new Set(store.get(viewedKey(), []));
+      const viewed = getViewed();
       check.checked ? viewed.add(file.path) : viewed.delete(file.path);
-      store.set(viewedKey(), [...viewed]);
+      setViewed(viewed);
       body.hidden = check.checked;
       card.item.classList.toggle('viewed', check.checked);
       updateViewedInfo();
@@ -551,8 +498,11 @@ function takeSnippet(rows, key) {
 
 /* ---------- Catatan review ---------- */
 
-const notesKey = () => `notes:${state.repo.path}:${state.labels.source}:${state.labels.target}`;
-const getNotes = () => store.get(notesKey(), []);
+const getNotes = () => [...state.review.notes];
+function setNotes(notes) {
+  state.review.notes = notes;
+  saveReview({ notes });
+}
 
 // Nomor baris pada tampilan per-commit berbeda, jadi catatan diikat ke commit-nya.
 const currentScope = () => state.range.commit?.short || '';
@@ -605,6 +555,12 @@ function locate(table, rows, find, note) {
 }
 
 function openEditor(rows, key, extend, target) {
+  if (!state.review.id) {
+    alert('Ini masih pratinjau. Isi judul lalu klik "Simpan ke Daftar MR" sebelum memberi komentar.');
+    $('titleInput').scrollIntoView({ block: 'center' });
+    $('titleInput').focus();
+    return;
+  }
   const table = rows[0].closest('table');
   const columns = table.classList.contains('split') ? 4 : 3;
 
@@ -632,7 +588,7 @@ function openEditor(rows, key, extend, target) {
     const note = {
       ...target, text, author: userName(), commit: currentScope(), head: state.range.to, id: Date.now(),
     };
-    store.set(notesKey(), [...getNotes(), note]);
+    setNotes([...getNotes(), note]);
     editor.close();
     refreshThreads();
   };
@@ -662,12 +618,12 @@ function refreshThreads() {
 }
 
 function updateNote(id, change) {
-  store.set(notesKey(), getNotes().map((n) => (n.id === id ? { ...n, ...change(n) } : n)));
+  setNotes(getNotes().map((n) => (n.id === id ? { ...n, ...change(n) } : n)));
   refreshThreads();
 }
 
 function removeNote(id) {
-  store.set(notesKey(), getNotes().filter((n) => n.id !== id));
+  setNotes(getNotes().filter((n) => n.id !== id));
   refreshThreads();
 }
 
@@ -837,7 +793,9 @@ function renderNotes() {
   $('noteCount').textContent = notes.length;
   $('noteSummary').textContent = `${notes.length - resolved} belum selesai, ${resolved} selesai`;
   $('notesList').replaceChildren(...(shown.length ? shown.map(threadCard) : [el('p', { class: 'muted' },
-    notes.length ? 'Tidak ada komentar pada filter ini.' : 'Belum ada komentar. Klik atau geser di nomor baris pada tab Perubahan.')]));
+    notes.length ? 'Tidak ada komentar pada filter ini.' : state.review.id
+      ? 'Belum ada komentar. Klik atau geser di nomor baris pada tab Perubahan.'
+      : 'Pratinjau. Simpan ke Daftar MR untuk memberi komentar.')]));
 }
 
 function notesMarkdown() {
@@ -848,38 +806,10 @@ function notesMarkdown() {
       const talk = [n, ...(n.replies || [])].map((m) => `**${m.author || 'Reviewer'}:** ${m.text}`).join('\n\n');
       return `## ${n.resolved ? '✓ ' : ''}\`${noteLocation(n)}\`\n\n\`\`\`diff\n${n.code}\n\`\`\`\n\n${talk}\n`;
     });
-  return `# Review ${source} → ${target}\n\n${items.join('\n') || '_Tidak ada catatan._\n'}`;
+  return `# ${state.review.title || 'Review'}: ${source} → ${target}\n\n${items.join('\n') || '_Tidak ada catatan._\n'}`;
 }
 
 /* ---------- Event ---------- */
-
-$('openBtn').onclick = () => openRepo($('repoPath').value.trim());
-$('repoPath').onkeydown = (e) => { if (e.key === 'Enter') $('openBtn').click(); };
-$('browseBtn').onclick = () => browse(state.repo ? state.repo.path.replace(/[/\\][^/\\]*$/, '') : '');
-$('closeBrowser').onclick = () => $('browser').close();
-$('recent').onchange = (e) => { if (e.target.value) openRepo(e.target.value); e.target.value = ''; };
-
-$('compareBtn').onclick = runCompare;
-$('swapBtn').onclick = () => {
-  [$('source').value, $('target').value] = [$('target').value, $('source').value];
-  if (state.cmp) runCompare();
-};
-$('mode').onchange = () => { if (state.cmp) runCompare(); };
-for (const id of ['source', 'target']) {
-  const input = $(id);
-  // Kosongkan saat diklik agar datalist menampilkan semua branch.
-  input.onfocus = () => { input.dataset.prev = input.value; input.value = ''; };
-  input.onblur = () => { if (!input.value) input.value = input.dataset.prev || ''; };
-  input.onkeydown = (e) => { if (e.key === 'Enter') runCompare(); };
-}
-
-$('fetchBtn').onclick = () => busy($('fetchBtn'), 'Menjalankan git fetch…', async () => {
-  const { source, target } = { source: $('source').value, target: $('target').value };
-  applyRepo(await api('fetch', { path: state.repo.path }, { method: 'POST' }));
-  $('source').value = source;
-  $('target').value = target;
-  if (state.cmp) await runCompare();
-});
 
 for (const btn of $('tabs').children) btn.onclick = () => switchTab(btn.dataset.tab);
 $('fileFilter').oninput = renderFiles;
@@ -914,6 +844,3 @@ setTheme(store.get('theme', matchMedia('(prefers-color-scheme: dark)').matches ?
 $('view').value = store.get('opt:view', 'unified');
 $('context').value = store.get('opt:context', '3');
 $('ignoreWs').checked = store.get('opt:ignoreWs', false);
-renderRecent();
-const initial = new URLSearchParams(location.hash.slice(1)).get('repo') || store.get('recent', [])[0];
-if (initial) openRepo(initial);

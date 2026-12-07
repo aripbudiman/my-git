@@ -96,7 +96,7 @@ func TestCompare(t *testing.T) {
 }
 
 func TestRequestGuards(t *testing.T) {
-	server, err := newServer()
+	server, err := newServer(testStore(t))
 	if err != nil {
 		t.Fatal(err)
 	}

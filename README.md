@@ -5,7 +5,7 @@ Aplikasi lokal untuk membandingkan branch A ke branch B dan me-review perubahann
 ## Kebutuhan
 
 - Git 2.38 atau lebih baru (versi lebih lama tetap jalan, tanpa deteksi konflik)
-- Go 1.22 atau lebih baru (hanya untuk build)
+- Go 1.26 atau lebih baru (hanya untuk build; versi 1.21+ akan mengunduhnya otomatis)
 
 ## Build dan jalankan
 
@@ -23,6 +23,7 @@ Opsi:
 ./compare-git ~/Documents/nama-project   # langsung buka satu repository
 ./compare-git -port 9000                 # ganti port
 ./compare-git -no-open                   # jangan buka browser otomatis
+./compare-git -db ~/review.db            # ganti lokasi database
 ```
 
 Agar bisa dipanggil dari folder mana saja:
@@ -36,11 +37,35 @@ cd ~/Documents/nama-project && compare-git .
 
 ## Cara pakai
 
-1. **Pilih folder.** Klik **Pilih folder…** lalu klik folder bertanda `git repo`, atau tempel path-nya dan klik **Buka**.
+1. **Tambah project.** Klik **Tambah project** di sidebar, lalu klik **+ Tambah** pada tiap folder bertanda repository (bisa beberapa sekaligus), dan **Selesai**. Klik nama project di sidebar untuk membukanya: ada menu **Merge Request** (beserta daftar MR) dan **Perubahan Lokal**.
 2. **Pilih branch.**
    - **Source (A)**: branch yang mau direview, misalnya `origin/feature/login`.
    - **Target (B)**: tujuan merge, misalnya `origin/main`.
-3. Klik **Bandingkan**.
+3. Klik **Bandingkan**. Hasilnya berupa **pratinjau** yang tidak disimpan.
+4. Jika mau direview, isi **Judul MR** lalu klik **Simpan ke Daftar MR**. Komentar hanya bisa dibuat setelah disimpan.
+
+### Merge
+
+Tombol **Merge** pada MR yang masih Open menggabungkan source ke target dengan *merge commit*, lalu menandai MR selesai.
+
+- Centang **Push ke remote** agar hasilnya terkirim ke server. Tanpa itu, merge hanya ada di komputer ini.
+- Perubahan yang belum di-commit harus dibereskan dulu.
+- Jika konflik atau push ditolak (misalnya branch diproteksi), merge dibatalkan dan tidak ada yang berubah. Selesaikan konflik lewat terminal atau editor.
+- Jika source bertambah commit setelah direview, merge ditolak sampai MR dibuka ulang.
+
+### Membagikan MR ke AI
+
+Setiap MR yang sudah disimpan punya alamat sendiri, misalnya `http://127.0.0.1:7878/mr/3.md`. Isinya teks Markdown: repository, branch, commit, daftar file, komentar, dan diff.
+
+- **Salin link**: untuk AI yang jalan di komputer ini dan bisa menjalankan perintah (Claude Code, Cursor, dll.). Contoh perintahnya: `Review MR ini: curl http://127.0.0.1:7878/mr/3.md`.
+- **Salin isi MR**: untuk AI di web (ChatGPT, Claude.ai), karena mereka tidak bisa membuka alamat di komputer Anda.
+
+### Daftar MR (riwayat review)
+
+- MR, komentar, dan tanda "sudah dilihat" tersimpan di SQLite, jadi tetap ada setelah reload atau restart.
+- Selama **Open**, MR dibandingkan ulang setiap dibuka. Jika branch sudah di-merge atau dihapus, hasil terakhir yang tersimpan tetap ditampilkan.
+- **Tandai selesai** membekukan MR sebagai riwayat. Membandingkan branch yang sama lagi membuat MR baru.
+- Menghapus project dari sidebar tidak menghapus riwayatnya.
 
 Untuk me-review branch milik orang lain, klik **Fetch** dulu lalu pilih branch yang berawalan `origin/`. Branch lokal bisa saja tertinggal dari server.
 
@@ -53,7 +78,7 @@ Untuk me-review branch milik orang lain, klik **Fetch** dulu lalu pilih branch y
 
 ### Yang bisa dilihat
 
-- Diagram percabangan, jumlah commit di depan dan di belakang, serta file yang akan **konflik** jika di-merge.
+- Tab **Network** (diagram percabangan), jumlah commit di depan dan di belakang, serta file yang akan **konflik** jika di-merge.
 - Tab **Perubahan**: daftar file, diff *unified* atau *side by side*, pilihan jumlah baris konteks, dan abaikan spasi.
 - Tab **Commit**: daftar commit di kedua sisi. Klik satu commit untuk melihat diff commit itu saja.
 - Centang **Sudah dilihat** untuk menandai file yang selesai direview. Tanda ini direset jika ada commit baru.
@@ -73,13 +98,64 @@ Untuk me-review branch milik orang lain, klik **Fetch** dulu lalu pilih branch y
 
 Nama penulis komentar diambil dari `git config user.name`. Overview hanya berisi komentar yang dibuat di aplikasi ini, bukan komentar dari GitLab.
 
-Catatan disimpan di `localStorage` browser, per pasangan repository, source, dan target. Catatan hilang jika data browser dihapus, dan tidak ikut terbawa jika port diganti. Jadi ekspor dulu jika penting.
+Database ada di `~/.config/compare-git/data.db`. Salin file itu untuk backup. Yang disimpan adalah daftar file dan hash commit, bukan isi diff; isi diff dibaca dari repository, sehingga commit dari branch yang sudah lama dihapus bisa hilang setelah `git gc`.
+
+Catatan versi lama (di `localStorage`) dipindahkan otomatis saat aplikasi pertama kali dibuka di browser dan port yang sama.
+
+## Perubahan lokal (add, commit, push)
+
+Buka project di sidebar, lalu klik **Perubahan Lokal**.
+
+1. Klik file untuk melihat diff-nya.
+2. Klik **Add** (atau **Add semua**) untuk memasukkan file ke *staged*. **Unstage** mengeluarkannya lagi tanpa mengubah isi file.
+3. Isi judul commit, lalu klik **Commit** atau **Commit & Push**.
+4. Tombol **Push** mengirim commit yang belum terkirim. Jika branch belum punya upstream, dipakai `git push -u origin <branch>`.
+
+### Menu branch
+
+Klik nama branch di kiri atas:
+
+- **Pull** menarik perubahan upstream ke branch aktif. Jika riwayat bercabang dan `pull.rebase` / `pull.ff` belum diatur, hasilnya di-*merge*.
+- **Branch baru** menyalin branch aktif lalu pindah ke sana (seperti `git checkout -b`).
+- **Checkout** pindah ke branch yang dipilih. Memilih branch remote membuat branch lokal yang melacaknya.
+
+Aplikasi tidak pernah memakai `--force` atau membuang perubahan yang belum di-commit: jika bentrok, git menolak dan pesannya ditampilkan. Jika push ditolak karena tertinggal dari server, pull dulu lalu push lagi.
+
+## Docker (Linux)
+
+Compare Git memakai jaringan host dan hanya bisa diakses dari komputer ini di <http://127.0.0.1:7878>. Hentikan dulu `./compare-git` jika masih jalan di port yang sama.
+
+Jalankan dari folder repository ini:
+
+```bash
+mkdir -p ~/.config/compare-git     # sekali saja, agar tidak dibuat sebagai milik root
+docker compose up -d --build       # build sendiri
+docker compose pull && docker compose up -d   # atau: ambil image dari GitHub
+```
+
+Setelah itu container otomatis jalan lagi setelah komputer restart. Hentikan dengan `docker compose down`; data tidak ikut terhapus.
+
+Pengaturan lewat variabel lingkungan (atau file `.env`):
+
+| Variabel | Default | Keterangan |
+|---|---|---|
+| `PROJECTS_DIR` | `~/Documents` | folder berisi repository (path penuh) |
+| `PUID`, `PGID` | `1000` | isi dengan hasil `id -u` dan `id -g` |
+
+Hal yang berbeda dari menjalankan binary langsung:
+
+- File `~/.gitconfig` dan folder `~/.ssh` harus sudah ada. Keduanya hanya dibaca.
+- Hubungkan sekali ke server git dari terminal (misalnya `ssh -T git@github.com`) agar tercatat di `known_hosts`.
+- Git hook yang butuh program lain (Node, Python, dll.) tidak jalan di dalam container.
+- Remote HTTPS yang memakai credential helper dari host tidak bisa dipakai; gunakan SSH.
+
+Image `ghcr.io/aripbudiman/compare-git` dibuat otomatis oleh GitHub Actions setiap ada push ke `master`.
 
 ## Keamanan
 
 - Server hanya mendengarkan di `127.0.0.1`, sehingga tidak bisa diakses dari komputer lain di jaringan.
-- Aplikasi tidak mengubah branch maupun working tree Anda. Cek konflik memakai `git merge-tree`, yang hanya bisa menambah objek sementara di dalam `.git`.
-- Koneksi ke remote hanya terjadi saat tombol **Fetch** diklik (`git fetch --all --prune`, memakai kredensial Git yang sudah ada). Perintah ini memperbarui branch `origin/*` dan menghapus yang sudah tidak ada di server.
+- Menu **Merge Request** tidak mengubah branch maupun working tree Anda. Menu **Perubahan Lokal** hanya mengubah repository saat Anda mengklik Add, Unstage, Commit, atau Push. Cek konflik memakai `git merge-tree`, yang hanya bisa menambah objek sementara di dalam `.git`.
+- Koneksi ke remote hanya terjadi saat tombol **Push**, **Commit & Push**, atau **Fetch** diklik. Fetch menjalankan (`git fetch --all --prune`, memakai kredensial Git yang sudah ada). Perintah ini memperbarui branch `origin/*` dan menghapus yang sudah tidak ada di server.
 
 ## Masalah umum
 
@@ -96,3 +172,10 @@ go test ./...
 ```
 
 File UI ada di `web/` dan ikut tertanam di binary, jadi build ulang setiap kali mengubahnya.
+
+Tampilan memakai Tailwind CSS. `web/style.css` adalah hasil build, jangan diedit langsung. Setelah mengubah [ui/input.css](ui/input.css) atau class di `web/`, jalankan (butuh Node 20+, hanya untuk pengembangan):
+
+```bash
+npm install
+npm run css      # atau: npm run css:watch
+```

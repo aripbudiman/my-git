@@ -1,0 +1,26 @@
+# Compare Git di http://127.0.0.1:7878. Penjelasan ada di README bagian "Docker".
+services:
+  compare-git:
+    image: ghcr.io/aripbudiman/compare-git:latest
+    build: .
+    container_name: compare-git
+    restart: unless-stopped
+    # Memakai jaringan host: server tetap hanya mendengarkan di 127.0.0.1.
+    # Jangan diganti dengan "ports", karena aplikasi ini tidak punya login.
+    network_mode: host
+    # Samakan dengan hasil `id -u` dan `id -g` agar file di repository tetap milik Anda.
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      HOME: ${HOME}
+      # SSH_AUTH_SOCK: /ssh-agent   # lihat volume ssh-agent di bawah
+    volumes:
+      # Folder berisi repository. Path di dalam container harus sama dengan di host.
+      - ${PROJECTS_DIR:-${HOME}/Documents}:${PROJECTS_DIR:-${HOME}/Documents}
+      # Database SQLite (project, daftar MR, komentar).
+      - ${HOME}/.config/compare-git:${HOME}/.config/compare-git
+      # Nama dan email commit, serta kunci SSH untuk fetch/pull/push.
+      - ${HOME}/.gitconfig:${HOME}/.gitconfig:ro
+      - ${HOME}/.ssh:${HOME}/.ssh:ro
+      - /etc/passwd:/etc/passwd:ro # ssh perlu mengenali user
+      # Jika kunci SSH memakai passphrase, aktifkan baris ini dan SSH_AUTH_SOCK di atas.
+      # - ${SSH_AUTH_SOCK}:/ssh-agent

@@ -4,96 +4,209 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Compare Git</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="/style.css">
 </head>
-<body>
-  <header>
-    <div class="row">
-      <strong class="logo">Compare Git</strong>
-      <input id="repoPath" type="text" placeholder="Path folder repository, contoh: /home/saya/project" spellcheck="false">
-      <button id="openBtn">Buka</button>
-      <button id="browseBtn">Pilih folder…</button>
-      <select id="recent" title="Repository terakhir dibuka"></select>
-      <button id="themeBtn" title="Ganti tema">◐</button>
-    </div>
-    <div class="row" id="compareBar" hidden>
-      <label>Source (A)<input id="source" list="branches" spellcheck="false" placeholder="branch yang direview"></label>
-      <button id="swapBtn" title="Tukar source dan target">⇄</button>
-      <label>Target (B)<input id="target" list="branches" spellcheck="false" placeholder="tujuan merge"></label>
-      <datalist id="branches"></datalist>
-      <select id="mode" title="Cara menghitung diff">
-        <option value="mr">Seperti Merge Request (A...B)</option>
-        <option value="direct">Langsung (A..B)</option>
-      </select>
-      <button id="compareBtn" class="primary">Bandingkan</button>
-      <button id="fetchBtn" title="git fetch --all --prune">Fetch</button>
-    </div>
-  </header>
-
-  <div id="message" hidden></div>
-
-  <main id="result" hidden>
-    <section id="summary"></section>
-    <nav id="tabs">
-      <button data-tab="overview">Overview <span id="noteCount" class="badge"></span></button>
-      <button data-tab="files" class="active">Perubahan <span id="fileCount" class="badge"></span></button>
-      <button data-tab="commits">Commit <span id="commitCount" class="badge"></span></button>
-    </nav>
-
-    <section id="tab-files">
-      <aside>
-        <input id="fileFilter" type="search" placeholder="Cari file…">
-        <div id="fileList"></div>
-      </aside>
-      <div id="content">
-        <div id="commitBanner" hidden></div>
-        <div id="toolbar">
-          <select id="view">
-            <option value="unified">Unified</option>
-            <option value="split">Side by side</option>
-          </select>
-          <select id="context">
-            <option value="3">3 baris konteks</option>
-            <option value="10">10 baris konteks</option>
-            <option value="100000">Seluruh file</option>
-          </select>
-          <label class="check"><input id="ignoreWs" type="checkbox"> Abaikan spasi</label>
-          <span id="viewedInfo"></span>
-        </div>
-        <div id="diffs"></div>
+<body class="flex items-start">
+  <div id="sidebar" class="sticky top-0 z-2 flex h-screen w-72 shrink-0 flex-col border-r border-line bg-side">
+    <div class="border-b border-line px-3 pt-5 pb-4">
+      <div class="flex items-center gap-2.5 px-3">
+        <svg class="size-8 text-accent" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h3.9a2 2 0 0 1 1.4.6L12.2 6h6.3A2.5 2.5 0 0 1 21 8.500v9a2.5 2.5 0 0 1-2.500 2.5h-13A2.500 2.5 0 0 1 3 17.500z"/></svg>
+        <strong class="text-xl font-semibold">Compare Git</strong>
       </div>
-    </section>
+      <input id="projectSearch" class="mt-5 w-full px-4 py-2.5" type="search" placeholder="Cari project…" spellcheck="false">
+    </div>
+    <div id="projectList" class="min-h-0 flex-1 overflow-auto p-3"></div>
+    <div class="border-t border-line p-3">
+      <button id="addProjectBtn" class="side-action">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2.2 2.5h8.2A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18zM12 11v5M9.500 13.5h5"/></svg>
+        Tambah project
+      </button>
+      <button id="themeBtn" class="side-action">
+        <span class="grid size-6 place-items-center text-lg" aria-hidden="true">◐</span>
+        Ganti tema
+      </button>
+    </div>
+  </div>
 
-    <section id="tab-commits" hidden></section>
+  <div id="main" class="min-w-0 flex-1 self-stretch">
+    <header id="projectHead" class="flex flex-wrap items-baseline gap-x-3 border-b border-line bg-head px-4 py-3" hidden>
+      <strong id="projectName" class="text-base"></strong>
+      <span id="sectionName" class="text-muted"></span>
+      <code id="projectPath" class="ml-auto font-mono text-xs text-muted wrap-anywhere"></code>
+    </header>
 
-    <section id="tab-overview" hidden>
-      <div class="row">
-        <select id="noteFilter">
-          <option value="all">Semua komentar</option>
-          <option value="open">Belum selesai</option>
-          <option value="resolved">Sudah selesai</option>
+    <div id="message" hidden></div>
+    <div id="empty" class="px-4 py-12 text-center text-muted" hidden>Belum ada project. Klik <strong>Tambah project</strong> di sidebar.</div>
+
+    <section id="compareView" hidden>
+      <div class="row border-b border-line px-4 py-2.5" id="compareBar">
+        <label>Source (A)<input id="source" list="branches" spellcheck="false" placeholder="branch yang direview"></label>
+        <button id="swapBtn" title="Tukar source dan target">⇄</button>
+        <label>Target (B)<input id="target" list="branches" spellcheck="false" placeholder="tujuan merge"></label>
+        <datalist id="branches"></datalist>
+        <select id="mode" title="Cara menghitung diff">
+          <option value="mr">Seperti Merge Request (A...B)</option>
+          <option value="direct">Langsung (A..B)</option>
         </select>
-        <span id="noteSummary" class="muted"></span>
-        <span class="spacer"></span>
-        <button id="copyNotes">Salin sebagai Markdown</button>
-        <button id="downloadNotes">Unduh .md</button>
+        <button id="compareBtn" class="primary">Bandingkan</button>
+        <button id="fetchBtn" title="git fetch --all --prune">Fetch</button>
       </div>
-      <div id="notesList"></div>
-    </section>
-  </main>
 
-  <dialog id="browser">
+      <div id="reviewPanel" class="max-w-5xl px-4 py-4" hidden>
+        <div class="row">
+          <strong class="text-base">Daftar MR</strong>
+          <span class="spacer"></span>
+          <select id="reviewFilter">
+            <option value="all">Semua</option>
+            <option value="open">Open</option>
+            <option value="done">Selesai</option>
+          </select>
+        </div>
+        <div id="reviewList" class="mt-3"></div>
+      </div>
+
+      <main id="result" hidden>
+        <div class="row px-4 pt-3" id="reviewBar">
+          <button id="backBtn">← Daftar MR</button>
+          <strong id="reviewTitle" class="text-base"></strong>
+          <span id="reviewStatus"></span>
+          <input id="titleInput" class="max-w-xl min-w-56 flex-1" type="text" maxlength="200" placeholder="Judul MR (wajib untuk disimpan)">
+          <button id="saveMrBtn" class="primary">Simpan ke Daftar MR</button>
+          <span class="spacer"></span>
+          <button id="copyLinkBtn" title="Link yang bisa dibaca AI di komputer ini">Salin link</button>
+          <button id="copyMrBtn" title="Salin seluruh isi MR (diff dan komentar) untuk ditempel ke chat AI">Salin isi MR</button>
+          <button id="renameBtn">Ubah judul</button>
+          <button id="doneBtn"></button>
+          <button id="mergeBtn" class="primary">Merge</button>
+        </div>
+        <section id="summary"></section>
+        <nav id="tabs">
+          <button data-tab="overview">Overview <span id="noteCount" class="badge"></span></button>
+          <button data-tab="files" class="active">Perubahan <span id="fileCount" class="badge"></span></button>
+          <button data-tab="commits">Commit <span id="commitCount" class="badge"></span></button>
+          <button data-tab="network" title="Diagram percabangan">Network</button>
+        </nav>
+
+        <section id="tab-files" class="flex items-start">
+          <aside class="file-side">
+            <input id="fileFilter" class="mb-2 w-full" type="search" placeholder="Cari file…">
+            <div id="fileList"></div>
+          </aside>
+          <div id="content" class="min-w-0 flex-1 px-4 pt-3 pb-[40vh]">
+            <div id="commitBanner" class="mb-3 rounded-md border border-line bg-note px-3 py-2" hidden></div>
+            <div id="toolbar" class="row mb-3 gap-3">
+              <select id="view">
+                <option value="unified">Unified</option>
+                <option value="split">Side by side</option>
+              </select>
+              <select id="context">
+                <option value="3">3 baris konteks</option>
+                <option value="10">10 baris konteks</option>
+                <option value="100000">Seluruh file</option>
+              </select>
+              <label class="flex items-center gap-1.5"><input id="ignoreWs" type="checkbox"> Abaikan spasi</label>
+              <span id="viewedInfo" class="text-muted"></span>
+            </div>
+            <div id="diffs"></div>
+          </div>
+        </section>
+
+        <section id="tab-commits" class="p-4" hidden></section>
+
+        <section id="tab-network" class="p-4" hidden></section>
+
+        <section id="tab-overview" class="p-4" hidden>
+          <div class="row">
+            <select id="noteFilter">
+              <option value="all">Semua komentar</option>
+              <option value="open">Belum selesai</option>
+              <option value="resolved">Sudah selesai</option>
+            </select>
+            <span id="noteSummary" class="muted"></span>
+            <span class="spacer"></span>
+            <button id="copyNotes">Salin sebagai Markdown</button>
+            <button id="downloadNotes">Unduh .md</button>
+          </div>
+          <div id="notesList" class="max-w-5xl"></div>
+        </section>
+      </main>
+    </section>
+
+    <main id="work" class="flex min-h-0 flex-1" hidden>
+      <aside id="workSide" class="flex w-90 shrink-0 flex-col overflow-hidden border-r border-line">
+        <div class="row border-b border-line p-3">
+          <div id="branchMenu" class="relative">
+            <button id="branchBtn" class="flex items-center gap-1.5" title="Pull, ganti, atau buat branch" aria-expanded="false">
+              <strong id="workBranch" class="max-w-36 truncate"></strong>
+              <span class="text-muted" aria-hidden="true">▾</span>
+            </button>
+            <div id="branchPanel" class="absolute top-full left-0 z-3 mt-1 w-82 rounded-lg border border-line bg-bg p-2 shadow-xl" hidden>
+              <button id="pullBtn" class="w-full text-left"></button>
+              <div class="menu-label">Branch baru dari <span id="branchFrom"></span></div>
+              <div class="flex gap-2">
+                <input id="newBranchName" class="min-w-0 flex-1" type="text" placeholder="nama-branch-baru" spellcheck="false" autocomplete="off">
+                <button id="newBranchBtn">Buat</button>
+              </div>
+              <div class="menu-label">Checkout ke branch</div>
+              <input id="branchSearch" class="w-full" type="search" placeholder="Cari branch…" spellcheck="false">
+              <div id="branchList" class="mt-1 max-h-72 overflow-auto"></div>
+            </div>
+          </div>
+          <span id="workSync" class="text-xs text-muted"></span>
+          <span class="spacer"></span>
+          <button id="refreshBtn" title="Muat ulang status">⟳</button>
+          <button id="pushBtn">Push</button>
+        </div>
+        <div class="min-h-20 flex-1 overflow-auto px-3 pb-3">
+          <div class="work-head">
+            <span>Belum di-stage <span id="unstagedCount" class="badge"></span></span>
+            <button id="stageAll" class="small">Add semua</button>
+          </div>
+          <div id="unstagedList"></div>
+          <div class="work-head">
+            <span>Staged <span id="stagedCount" class="badge"></span></span>
+            <button id="unstageAll" class="small">Unstage semua</button>
+          </div>
+          <div id="stagedList"></div>
+        </div>
+        <div class="flex flex-col gap-2 border-t border-line bg-panel/50 p-3">
+          <input id="commitSummary" type="text" placeholder="Judul commit">
+          <textarea id="commitBody" class="min-h-18 resize-y" placeholder="Deskripsi (opsional)"></textarea>
+          <div class="flex justify-end gap-2">
+            <button id="commitBtn">Commit</button>
+            <button id="commitPushBtn" class="primary">Commit &amp; Push</button>
+          </div>
+        </div>
+      </aside>
+      <div id="workDiff" class="min-w-0 flex-1 overflow-auto px-4 py-3"></div>
+    </main>
+  </div>
+
+  <dialog id="browser" class="m-auto w-[min(640px,92vw)] rounded-xl border border-line bg-bg p-4 text-fg shadow-2xl backdrop:bg-black/50">
     <div class="row">
       <button id="upBtn">↑ Naik</button>
-      <code id="browsePath"></code>
+      <input id="browsePath" class="min-w-0 flex-1 font-mono text-xs" type="text" spellcheck="false" title="Tempel path lalu tekan Enter">
     </div>
-    <div id="dirList"></div>
-    <div class="row end">
-      <button id="closeBrowser">Batal</button>
-      <button id="useDir" class="primary">Buka folder ini</button>
+    <div id="dirList" class="mt-3 h-[50vh] overflow-auto rounded-md border border-line"></div>
+    <div class="row mt-3 justify-end">
+      <button id="useDir">+ Tambah folder ini</button>
+      <button id="closeBrowser" class="primary">Selesai</button>
     </div>
   </dialog>
 
-  <script src="app.js"></script>
+  <dialog id="mergeDialog" class="m-auto w-[min(460px,92vw)] rounded-xl border border-line bg-bg p-4 text-fg shadow-2xl backdrop:bg-black/50">
+    <strong class="text-base">Merge branch</strong>
+    <p class="mt-2 wrap-anywhere">Gabungkan <strong id="mergeSource"></strong> ke <strong id="mergeTarget"></strong>.</p>
+    <label class="mt-3 flex items-center gap-2"><input id="mergePush" type="checkbox"> Push ke remote setelah merge</label>
+    <p id="mergeHint" class="mt-2 text-xs text-muted"></p>
+    <div class="row mt-4 justify-end">
+      <button id="mergeCancel">Batal</button>
+      <button id="mergeConfirm" class="primary">Merge</button>
+    </div>
+  </dialog>
+
+  <script src="/app.js"></script>
+  <script src="/work.js"></script>
+  <script src="/projects.js"></script>
 </body>
 </html>
