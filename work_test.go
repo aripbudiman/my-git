@@ -88,10 +88,10 @@ func TestActionsNeedPost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"stage", "unstage", "create-commit", "push"} {
+	for _, name := range []string{"stage", "unstage", "create-commit", "push", "create-tag", "push-tag"} {
 		req := httptest.NewRequest("GET", "/api/"+name, nil)
 		req.Host = "127.0.0.1:7878"
-		req.Header.Set("X-Compare-Git", "1")
+		req.Header.Set("X-MyGit", "1")
 		rec := httptest.NewRecorder()
 		server.ServeHTTP(rec, req)
 		if !strings.Contains(rec.Body.String(), "gunakan POST") {

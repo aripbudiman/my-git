@@ -33,7 +33,7 @@ const store = {
 
 async function api(path, params, options = {}) {
   const res = await fetch(`/api/${path}?${new URLSearchParams(params)}`, {
-    ...options, headers: { 'X-Compare-Git': '1' },
+    ...options, headers: { 'X-MyGit': '1' },
   });
   const data = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
   if (!res.ok) throw new Error(data.error);

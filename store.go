@@ -83,7 +83,7 @@ func defaultDBPath() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, "compare-git", "data.db"), nil
+	return filepath.Join(dir, "mygit", "data.db"), nil
 }
 
 func openStore(path string) (*Store, error) {

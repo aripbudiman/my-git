@@ -272,10 +272,17 @@ type actionRequest struct {
 	Body    string   `json:"body"`
 	Branch  string   `json:"branch"`
 	Remote  bool     `json:"remote"`
+	Tag     string   `json:"tag"`
 }
 
 // action membungkus operasi yang mengubah repository dan membalas status terbaru.
 func action(run func(ctx context.Context, repo string, req actionRequest) error) handler {
+	return mutate(run, func(ctx context.Context, repo string) (any, error) { return workStatus(ctx, repo) })
+}
+
+// mutate menjalankan operasi POST pada repository, lalu membalas hasil reply.
+func mutate(run func(ctx context.Context, repo string, req actionRequest) error,
+	reply func(ctx context.Context, repo string) (any, error)) handler {
 	return func(r *http.Request) (any, error) {
 		if r.Method != http.MethodPost {
 			return nil, errors.New("gunakan POST")
@@ -291,6 +298,6 @@ func action(run func(ctx context.Context, repo string, req actionRequest) error)
 		if err := run(r.Context(), repo, req); err != nil {
 			return nil, err
 		}
-		return workStatus(r.Context(), repo)
+		return reply(r.Context(), repo)
 	}
 }

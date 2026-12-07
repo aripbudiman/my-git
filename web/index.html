@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Compare Git</title>
+  <title>MyGit</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body class="flex items-start">
@@ -11,7 +11,7 @@
     <div class="border-b border-line px-3 pt-5 pb-4">
       <div class="flex items-center gap-2.5 px-3">
         <svg class="size-8 text-accent" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h3.9a2 2 0 0 1 1.4.6L12.2 6h6.3A2.5 2.5 0 0 1 21 8.500v9a2.5 2.5 0 0 1-2.500 2.5h-13A2.500 2.5 0 0 1 3 17.500z"/></svg>
-        <strong class="text-xl font-semibold">Compare Git</strong>
+        <strong class="text-xl font-semibold">MyGit</strong>
       </div>
       <input id="projectSearch" class="mt-5 w-full px-4 py-2.5" type="search" placeholder="Cari project…" spellcheck="false">
     </div>
@@ -180,6 +180,28 @@
       </aside>
       <div id="workDiff" class="min-w-0 flex-1 overflow-auto px-4 py-3"></div>
     </main>
+
+    <section id="tagView" class="max-w-5xl px-4 py-4" hidden>
+      <div class="rounded-lg border border-line p-4">
+        <strong class="text-base">Buat tag</strong>
+        <p id="tagHead" class="mt-1 text-muted wrap-anywhere"></p>
+        <p id="tagWarn" class="warn mt-1" hidden></p>
+        <div class="mt-3 flex flex-col gap-2">
+          <input id="tagName" type="text" maxlength="200" placeholder="Nama tag, misalnya v1.0.0" spellcheck="false" autocomplete="off">
+          <textarea id="tagMessage" class="min-h-18 resize-y" placeholder="Catatan rilis (opsional)"></textarea>
+          <div class="flex justify-end gap-2">
+            <button id="tagCreateBtn">Buat tag</button>
+            <button id="tagCreatePushBtn" class="primary">Buat &amp; Push</button>
+          </div>
+        </div>
+      </div>
+      <div class="row mt-5">
+        <strong class="text-base">Daftar tag</strong>
+        <span class="spacer"></span>
+        <button id="tagCheckBtn" title="Hubungi remote untuk melihat tag mana yang sudah di-push">Cek server</button>
+      </div>
+      <div id="tagList"></div>
+    </section>
   </div>
 
   <dialog id="browser" class="m-auto w-[min(640px,92vw)] rounded-xl border border-line bg-bg p-4 text-fg shadow-2xl backdrop:bg-black/50">
@@ -207,6 +229,7 @@
 
   <script src="/app.js"></script>
   <script src="/work.js"></script>
+  <script src="/tag.js"></script>
   <script src="/projects.js"></script>
 </body>
 </html>

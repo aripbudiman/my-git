@@ -29,7 +29,7 @@ type handler func(r *http.Request) (any, error)
 func api(h handler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Header khusus ini tidak bisa dikirim situs lain tanpa izin CORS.
-		if r.Header.Get("X-Compare-Git") != "1" {
+		if r.Header.Get("X-MyGit") != "1" {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
@@ -191,6 +191,14 @@ func newServer(store *Store) (http.Handler, error) {
 	mux.HandleFunc("/api/push", api(action(func(ctx context.Context, repo string, _ actionRequest) error {
 		return push(ctx, repo)
 	})))
+	mux.HandleFunc("/api/tags", api(handleTags))
+	tags := func(ctx context.Context, repo string) (any, error) { return listTags(ctx, repo, false) }
+	mux.HandleFunc("/api/create-tag", api(mutate(func(ctx context.Context, repo string, req actionRequest) error {
+		return createTag(ctx, repo, req.Tag, req.Body)
+	}, tags)))
+	mux.HandleFunc("/api/push-tag", api(mutate(func(ctx context.Context, repo string, req actionRequest) error {
+		return pushTag(ctx, repo, req.Tag)
+	}, tags)))
 	store.routes(mux)
 	page, err := fs.ReadFile(static, "index.html")
 	if err != nil {
@@ -220,9 +228,9 @@ func openBrowser(url string) {
 func main() {
 	port := flag.Int("port", 7878, "port server lokal")
 	noOpen := flag.Bool("no-open", false, "jangan buka browser otomatis")
-	dbPath := flag.String("db", "", "file database SQLite (default: ~/.config/compare-git/data.db)")
+	dbPath := flag.String("db", "", "file database SQLite (default: ~/.config/mygit/data.db)")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "Pemakaian: compare-git [opsi] [folder-repository]")
+		fmt.Fprintln(os.Stderr, "Pemakaian: mygit [opsi] [folder-repository]")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -247,7 +255,7 @@ func main() {
 	}
 	listener, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(*port))
 	if err != nil {
-		log.Fatalf("port %d tidak bisa dipakai (%v). Coba: compare-git -port %d", *port, err, *port+1)
+		log.Fatalf("port %d tidak bisa dipakai (%v). Coba: mygit -port %d", *port, err, *port+1)
 	}
 
 	url := "http://" + listener.Addr().String()
@@ -258,7 +266,7 @@ func main() {
 		}
 		url += "/#" + neturl.Values{"repo": {abs}}.Encode()
 	}
-	log.Println("compare-git berjalan di", url, "(Ctrl+C untuk berhenti)")
+	log.Println("mygit berjalan di", url, "(Ctrl+C untuk berhenti)")
 	if !*noOpen {
 		openBrowser(url)
 	}

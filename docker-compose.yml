@@ -1,9 +1,9 @@
-# Compare Git di http://127.0.0.1:7878. Penjelasan ada di README bagian "Docker".
+# MyGit di http://127.0.0.1:7878. Penjelasan ada di README bagian "Docker".
 services:
-  compare-git:
-    image: ghcr.io/aripbudiman/compare-git:latest
+  mygit:
+    image: ghcr.io/aripbudiman/mygit:latest
     build: .
-    container_name: compare-git
+    container_name: mygit
     restart: unless-stopped
     # Memakai jaringan host: server tetap hanya mendengarkan di 127.0.0.1.
     # Jangan diganti dengan "ports", karena aplikasi ini tidak punya login.
@@ -17,7 +17,7 @@ services:
       # Folder berisi repository. Path di dalam container harus sama dengan di host.
       - ${PROJECTS_DIR:-${HOME}/Documents}:${PROJECTS_DIR:-${HOME}/Documents}
       # Database SQLite (project, daftar MR, komentar).
-      - ${HOME}/.config/compare-git:${HOME}/.config/compare-git
+      - ${HOME}/.config/mygit:${HOME}/.config/mygit
       # Nama dan email commit, serta kunci SSH untuk fetch/pull/push.
       - ${HOME}/.gitconfig:${HOME}/.gitconfig:ro
       - ${HOME}/.ssh:${HOME}/.ssh:ro

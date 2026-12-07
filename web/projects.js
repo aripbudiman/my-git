@@ -109,12 +109,14 @@ function projectTree(p, current) {
       el('span', { class: 'name' }, `Lihat semua (${list.length})…`)),
     item(tab === 'work' ? ' active' : '', () => navigate(p, 'work'),
       el('span', { class: 'name' }, 'Perubahan Lokal'),
-      el('span', { class: 'badge' }, String(data.changes || ''))));
+      el('span', { class: 'badge' }, String(data.changes || ''))),
+    item(tab === 'tag' ? ' active' : '', () => navigate(p, 'tag'),
+      el('span', { class: 'name' }, 'Tag')));
 }
 
 function renderHeader() {
   if (!state.project) return;
-  $('sectionName').textContent = ui.tabs[state.project.id] === 'work' ? 'Perubahan Lokal' : 'Merge Request';
+  $('sectionName').textContent = { work: 'Perubahan Lokal', tag: 'Tag' }[ui.tabs[state.project.id]] || 'Merge Request';
 }
 
 // Pindah ke satu menu di sidebar. reviewId: angka = buka MR itu, null = daftar MR.
@@ -163,6 +165,7 @@ async function selectProject(project) {
   state.repo = null;
   leaveReview();
   resetWork();
+  resetTags();
   showMessage('');
   if (project) {
     ui.project = project.id;
@@ -173,6 +176,7 @@ async function selectProject(project) {
   $('projectHead').hidden = !project;
   $('compareView').hidden = true;
   $('work').hidden = true;
+  $('tagView').hidden = true;
   document.body.classList.remove('work-mode');
   if (!project) return;
 
@@ -221,9 +225,11 @@ function showTab(name) {
   renderProjects();
   $('compareView').hidden = name !== 'compare';
   $('work').hidden = name !== 'work';
+  $('tagView').hidden = name !== 'tag';
   document.body.classList.toggle('work-mode', name === 'work');
   syncURL();
   loadStatus(); // juga mengisi angka di menu Perubahan Lokal
+  if (name === 'tag') loadTags();
 
   if (name !== 'compare' || state.review) return;
   const saved = ui.review[state.project.id];
@@ -583,7 +589,7 @@ async function start() {
   try {
     await importOldData();
     await loadProjects();
-    // compare-git <folder> menambahkan dan membuka folder tersebut.
+    // mygit <folder> menambahkan dan membuka folder tersebut.
     const fromCLI = new URLSearchParams(location.hash.slice(1)).get('repo');
     let initial = projects.find((p) => p.id === ui.project) || projects[0];
     if (fromCLI) {

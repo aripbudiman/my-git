@@ -1,4 +1,4 @@
-# Compare Git
+# MyGit
 
 Aplikasi lokal untuk membandingkan branch A ke branch B dan me-review perubahannya di browser, tanpa API/MCP GitLab. Semua data dibaca langsung dari repository di komputer Anda.
 
@@ -10,9 +10,9 @@ Aplikasi lokal untuk membandingkan branch A ke branch B dan me-review perubahann
 ## Build dan jalankan
 
 ```bash
-cd ~/Documents/compare-git
-go build -o compare-git .
-./compare-git
+cd ~/Documents/my-git
+go build -o mygit .
+./mygit
 ```
 
 Browser terbuka otomatis di <http://127.0.0.1:7878>. Tekan `Ctrl+C` di terminal untuk berhenti.
@@ -20,17 +20,17 @@ Browser terbuka otomatis di <http://127.0.0.1:7878>. Tekan `Ctrl+C` di terminal 
 Opsi:
 
 ```bash
-./compare-git ~/Documents/nama-project   # langsung buka satu repository
-./compare-git -port 9000                 # ganti port
-./compare-git -no-open                   # jangan buka browser otomatis
-./compare-git -db ~/review.db            # ganti lokasi database
+./mygit ~/Documents/nama-project   # langsung buka satu repository
+./mygit -port 9000                 # ganti port
+./mygit -no-open                   # jangan buka browser otomatis
+./mygit -db ~/review.db            # ganti lokasi database
 ```
 
 Agar bisa dipanggil dari folder mana saja:
 
 ```bash
-go build -o ~/.local/bin/compare-git .
-cd ~/Documents/nama-project && compare-git .
+go build -o ~/.local/bin/mygit .
+cd ~/Documents/nama-project && mygit .
 ```
 
 (Pastikan `~/.local/bin` ada di `PATH`.)
@@ -98,7 +98,7 @@ Untuk me-review branch milik orang lain, klik **Fetch** dulu lalu pilih branch y
 
 Nama penulis komentar diambil dari `git config user.name`. Overview hanya berisi komentar yang dibuat di aplikasi ini, bukan komentar dari GitLab.
 
-Database ada di `~/.config/compare-git/data.db`. Salin file itu untuk backup. Yang disimpan adalah daftar file dan hash commit, bukan isi diff; isi diff dibaca dari repository, sehingga commit dari branch yang sudah lama dihapus bisa hilang setelah `git gc`.
+Database ada di `~/.config/mygit/data.db`. Salin file itu untuk backup. Yang disimpan adalah daftar file dan hash commit, bukan isi diff; isi diff dibaca dari repository, sehingga commit dari branch yang sudah lama dihapus bisa hilang setelah `git gc`.
 
 Catatan versi lama (di `localStorage`) dipindahkan otomatis saat aplikasi pertama kali dibuka di browser dan port yang sama.
 
@@ -121,14 +121,24 @@ Klik nama branch di kiri atas:
 
 Aplikasi tidak pernah memakai `--force` atau membuang perubahan yang belum di-commit: jika bentrok, git menolak dan pesannya ditampilkan. Jika push ditolak karena tertinggal dari server, pull dulu lalu push lagi.
 
+## Tag
+
+Menu **Tag** di sidebar, di bawah **Perubahan Lokal**:
+
+- **Buat tag** membuat tag beranotasi di commit terakhir (HEAD). Perubahan yang belum di-commit tidak ikut.
+- **Buat & Push** atau tombol **Push** pada daftar mengirim satu tag ke remote (`origin` jika ada).
+- **Cek server** menunjukkan tag mana yang sudah ada di remote.
+
+Tag yang sudah ada tidak pernah ditimpa, dan push tidak memakai `--force`.
+
 ## Docker (Linux)
 
-Compare Git memakai jaringan host dan hanya bisa diakses dari komputer ini di <http://127.0.0.1:7878>. Hentikan dulu `./compare-git` jika masih jalan di port yang sama.
+MyGit memakai jaringan host dan hanya bisa diakses dari komputer ini di <http://127.0.0.1:7878>. Hentikan dulu `./mygit` jika masih jalan di port yang sama.
 
 Jalankan dari folder repository ini:
 
 ```bash
-mkdir -p ~/.config/compare-git     # sekali saja, agar tidak dibuat sebagai milik root
+mkdir -p ~/.config/mygit     # sekali saja, agar tidak dibuat sebagai milik root
 docker compose up -d --build       # build sendiri
 docker compose pull && docker compose up -d   # atau: ambil image dari GitHub
 ```
@@ -149,13 +159,13 @@ Hal yang berbeda dari menjalankan binary langsung:
 - Git hook yang butuh program lain (Node, Python, dll.) tidak jalan di dalam container.
 - Remote HTTPS yang memakai credential helper dari host tidak bisa dipakai; gunakan SSH.
 
-Image `ghcr.io/aripbudiman/compare-git` dibuat otomatis oleh GitHub Actions setiap ada push ke `master`.
+Image `ghcr.io/aripbudiman/mygit` dibuat otomatis oleh GitHub Actions setiap ada push ke `master`.
 
 ## Keamanan
 
 - Server hanya mendengarkan di `127.0.0.1`, sehingga tidak bisa diakses dari komputer lain di jaringan.
 - Menu **Merge Request** tidak mengubah branch maupun working tree Anda. Menu **Perubahan Lokal** hanya mengubah repository saat Anda mengklik Add, Unstage, Commit, atau Push. Cek konflik memakai `git merge-tree`, yang hanya bisa menambah objek sementara di dalam `.git`.
-- Koneksi ke remote hanya terjadi saat tombol **Push**, **Commit & Push**, atau **Fetch** diklik. Fetch menjalankan (`git fetch --all --prune`, memakai kredensial Git yang sudah ada). Perintah ini memperbarui branch `origin/*` dan menghapus yang sudah tidak ada di server.
+- Koneksi ke remote hanya terjadi saat tombol **Push**, **Commit & Push**, **Buat & Push**, **Cek server**, atau **Fetch** diklik. Fetch menjalankan (`git fetch --all --prune`, memakai kredensial Git yang sudah ada). Perintah ini memperbarui branch `origin/*` dan menghapus yang sudah tidak ada di server.
 
 ## Masalah umum
 

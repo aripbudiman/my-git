@@ -110,7 +110,7 @@ func TestRequestGuards(t *testing.T) {
 	} {
 		req := httptest.NewRequest("GET", "/api/browse", nil)
 		req.Host = tc.host
-		req.Header.Set("X-Compare-Git", tc.header)
+		req.Header.Set("X-MyGit", tc.header)
 		rec := httptest.NewRecorder()
 		server.ServeHTTP(rec, req)
 		if rec.Code != tc.want {
