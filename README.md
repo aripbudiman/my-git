@@ -159,6 +159,19 @@ Hal yang berbeda dari menjalankan binary langsung:
 - Git hook yang butuh program lain (Node, Python, dll.) tidak jalan di dalam container.
 - Remote HTTPS yang memakai credential helper dari host tidak bisa dipakai; gunakan SSH.
 
+### macOS
+
+User macOS tidak tercatat di `/etc/passwd`, sehingga push dan fetch lewat SSH gagal dengan `No user exists for uid ...`. Jalankan sekali dari folder repository ini:
+
+```bash
+mkdir -p ~/.config/mygit
+printf 'root:x:0:0:root:/root:/bin/sh\n%s:x:%s:%s::%s:/bin/sh\n' "$(id -un)" "$(id -u)" "$(id -g)" "$HOME" > ~/.config/mygit/passwd
+printf 'PUID=%s\nPGID=%s\nPASSWD_FILE=%s\n' "$(id -u)" "$(id -g)" "$HOME/.config/mygit/passwd" > .env
+docker compose up -d
+```
+
+Aktifkan juga **host networking** di pengaturan Docker Desktop (tidak perlu jika memakai Docker lain yang sudah mendukungnya).
+
 Image `ghcr.io/aripbudiman/mygit` dibuat otomatis oleh GitHub Actions setiap ada push ke `master`.
 
 ## Keamanan

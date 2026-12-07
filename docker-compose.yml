@@ -21,6 +21,7 @@ services:
       # Nama dan email commit, serta kunci SSH untuk fetch/pull/push.
       - ${HOME}/.gitconfig:${HOME}/.gitconfig:ro
       - ${HOME}/.ssh:${HOME}/.ssh:ro
-      - /etc/passwd:/etc/passwd:ro # ssh perlu mengenali user
+      # ssh perlu mengenali user. Di macOS atur PASSWD_FILE, lihat README.
+      - ${PASSWD_FILE:-/etc/passwd}:/etc/passwd:ro
       # Jika kunci SSH memakai passphrase, aktifkan baris ini dan SSH_AUTH_SOCK di atas.
       # - ${SSH_AUTH_SOCK}:/ssh-agent
