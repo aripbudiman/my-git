@@ -34,7 +34,12 @@ func TestShare(t *testing.T) {
 	if code, body := get(link, "text/html,*/*"); code != 200 || !strings.Contains(body, "<!doctype html>") {
 		t.Fatalf("browser: %d %.80s", code, body)
 	}
-	for _, c := range []struct{ path, accept string }{{link, "*/*"}, {link + ".md", "text/html"}} {
+	for _, path := range []string{link + "/perubahan", link + "/commit/abc123", "/project/1/lokal"} {
+		if code, body := get(path, "text/html"); code != 200 || !strings.Contains(body, "<!doctype html>") {
+			t.Fatalf("%s: %d %.80s", path, code, body)
+		}
+	}
+	for _, c := range []struct{ path, accept string }{{link, "*/*"}, {link + ".md", "text/html"}, {link + "/perubahan", "*/*"}} {
 		code, body := get(c.path, c.accept)
 		if code != 200 || !strings.Contains(body, "Judul uji") || !strings.Contains(body, "```diff\ndiff --git") {
 			t.Fatalf("%s: %d %s", c.path, code, body)

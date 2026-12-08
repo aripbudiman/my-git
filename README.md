@@ -53,11 +53,26 @@ Tombol **Merge** pada MR yang masih Open menggabungkan source ke target dengan *
 - Jika konflik atau push ditolak (misalnya branch diproteksi), merge dibatalkan dan tidak ada yang berubah. Selesaikan konflik lewat terminal atau editor.
 - Jika source bertambah commit setelah direview, merge ditolak sampai MR dibuka ulang.
 
+### Alamat tiap halaman
+
+Alamat di browser mengikuti menu dan tab yang sedang dibuka, jadi link-nya membuka tujuan yang sama. Tombol back/forward juga jalan.
+
+| Halaman | Alamat |
+| --- | --- |
+| Daftar MR | `/project/1/mr` |
+| Perubahan Lokal | `/project/1/lokal` |
+| Tag | `/project/1/tag` |
+| Tab MR | `/mr/3/overview`, `/mr/3/perubahan`, `/mr/3/commit`, `/mr/3/network` |
+| Satu commit di MR | `/mr/3/commit/<hash>` |
+| Pratinjau (belum disimpan) | `/project/1/compare/perubahan?source=…&target=…&mode=mr` |
+
+Link hanya berlaku di komputer yang menjalankan MyGit.
+
 ### Membagikan MR ke AI
 
-Setiap MR yang sudah disimpan punya alamat sendiri, misalnya `http://127.0.0.1:7878/mr/3.md`. Isinya teks Markdown: repository, branch, commit, daftar file, komentar, dan diff.
+Link MR yang sama melayani dua pembaca: browser mendapat halamannya, sedangkan `curl` mendapat teks Markdown berisi repository, branch, commit, daftar file, komentar, dan diff. Alamat `/mr/3.md` selalu berisi Markdown.
 
-- **Salin link**: untuk AI yang jalan di komputer ini dan bisa menjalankan perintah (Claude Code, Cursor, dll.). Contoh perintahnya: `Review MR ini: curl http://127.0.0.1:7878/mr/3.md`.
+- **Salin link**: menyalin alamat tab yang sedang dibuka. Untuk AI yang memberi komentar lewat browser, buka tab **Perubahan** dulu (`/mr/3/perubahan`). Untuk AI yang hanya membaca: `Review MR ini: curl http://127.0.0.1:7878/mr/3.md`.
 - **Salin isi MR**: untuk AI di web (ChatGPT, Claude.ai), karena mereka tidak bisa membuka alamat di komputer Anda.
 
 ### Daftar MR (riwayat review)

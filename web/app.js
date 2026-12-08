@@ -10,6 +10,8 @@ const state = {
   cmp: null,       // hasil compare
   range: null,     // {from, to, files} yang sedang ditampilkan
   labels: null,    // {source, target}
+  view: null,      // tab MR yang tampil; null selama MR belum siap
+  pending: null,   // {mr, tab, commit} dari URL, diterapkan setelah MR dimuat
 };
 
 // Membuat elemen DOM. Semua teks dimasukkan sebagai text node (aman dari HTML injection).
@@ -158,8 +160,10 @@ async function showCommit(commit) {
 }
 
 function switchTab(name) {
+  state.view = name;
   for (const btn of $('tabs').children) btn.classList.toggle('active', btn.dataset.tab === name);
   for (const tab of ['overview', 'files', 'commits', 'network']) $(`tab-${tab}`).hidden = tab !== name;
+  syncURL();
 }
 
 /* ---------- File & diff ---------- */
@@ -185,6 +189,7 @@ function showRange(range, commit) {
       el('button', { onclick: () => showRange(state.cmp, null) }, 'Kembali ke semua perubahan'));
   }
   renderFiles();
+  syncURL();
 }
 
 function renderFiles() {
@@ -723,7 +728,6 @@ async function checkChanged(note, slot) {
 
 async function goToNote(note) {
   showMessage('');
-  switchTab('files');
   if ((note.commit || '') !== currentScope()) {
     if (!note.commit) {
       showRange(state.cmp, null);
@@ -732,6 +736,7 @@ async function goToNote(note) {
       if (commit) await showCommit(commit);
     }
   }
+  switchTab('files');
   $('fileFilter').value = '';
   renderFiles();
   const entry = state.cards.get(note.file);
