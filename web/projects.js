@@ -147,16 +147,127 @@ function leaveReview() {
   state.review = null;
   state.cmp = null;
   state.range = null;
+  state.view = null;
   observer?.disconnect();
   $('result').hidden = true;
   $('reviewPanel').hidden = true;
-  syncURL();
 }
 
-// Alamat browser mengikuti MR yang sedang tampil, jadi bisa langsung disalin.
+/* ---------- Alamat (route) ---------- */
+
+// Setiap menu dan tab punya alamat sendiri, jadi link bisa langsung dibagikan:
+//   /mr/<id>/<overview|perubahan|commit|network>, /mr/<id>/commit/<hash>
+//   /project/<id>/<mr|lokal|tag>, /project/<id>/compare/<tab>?source=&target=&mode=
+const TAB_SLUG = { overview: 'overview', files: 'perubahan', commits: 'commit', network: 'network' };
+const SECTION_SLUG = { work: 'lokal', tag: 'tag' };
+
+// Alamat untuk yang sedang tampil, atau null selama masih memuat.
+function currentPath() {
+  if (!state.project) return '/';
+  if (!state.repo) return null;
+  const { id } = state.project;
+  const section = SECTION_SLUG[ui.tabs[id]];
+  if (section) return `/project/${id}/${section}`;
+  const { review, view, range } = state;
+  if (!review) return $('reviewPanel').hidden ? null : `/project/${id}/mr`;
+  if (!view) return null;
+  const tab = view === 'files' && range.commit ? `commit/${range.commit.short}` : TAB_SLUG[view];
+  if (review.id) return `/mr/${review.id}/${tab}`;
+  const { source, target, mode } = review;
+  return `/project/${id}/compare/${tab}?${new URLSearchParams({ source, target, mode })}`;
+}
+
 function syncURL() {
-  const id = !$('compareView').hidden && state.review?.id;
-  history.replaceState(null, '', id ? `/mr/${id}` : '/');
+  const path = currentPath();
+  if (!path || path === location.pathname + location.search) return;
+  // "/" dan "/mr/<id>" hanya dilengkapi, bukan halaman baru di riwayat browser.
+  const incomplete = /^\/(mr\/\d+\/?)?$/.test(location.pathname);
+  history[incomplete ? 'replaceState' : 'pushState'](null, '', path);
+}
+
+function parseRoute() {
+  const [root, number, ...rest] = location.pathname.split('/').filter(Boolean);
+  const id = Number(number);
+  if (!id) return null;
+  const view = ([slug, hash]) => {
+    if (slug === 'commit' && hash) return { tab: 'files', commit: hash };
+    const tab = Object.keys(TAB_SLUG).find((name) => TAB_SLUG[name] === slug);
+    return tab ? { tab } : null;
+  };
+  if (root === 'mr') return { mr: id, section: 'compare', view: view(rest) };
+  if (root !== 'project') return null;
+  const [slug, ...tail] = rest;
+  const section = Object.keys(SECTION_SLUG).find((name) => SECTION_SLUG[name] === slug) || 'compare';
+  const query = new URLSearchParams(location.search);
+  const preview = slug === 'compare' && query.get('source') && query.get('target')
+    ? { source: query.get('source'), target: query.get('target'), mode: query.get('mode') || 'mr' }
+    : null;
+  return { project: id, section, preview, view: view(tail) };
+}
+
+// Membuka tujuan sesuai alamat, dipakai saat halaman dimuat dan tombol back/forward.
+// false: alamat tidak menunjuk ke mana pun.
+async function openRoute() {
+  const route = parseRoute();
+  if (!route) return false;
+  const token = ++state.token;
+  const id = route.mr ? (await api('review/project', { id: route.mr })).project : route.project;
+  if (token !== state.token) return true;
+  const project = projects.find((p) => p.id === id);
+  if (!project) return false;
+
+  const { review } = state;
+  const { preview } = route;
+  const loaded = state.project?.id === id && !!state.repo;
+  const same = loaded && !!review && !!state.view && (route.mr
+    ? review.id === route.mr
+    : !!preview && !review.id && ['source', 'target', 'mode'].every((k) => review[k] === preview[k]));
+
+  ui.expanded[id] = true;
+  ui.tabs[id] = route.section;
+  if (route.section === 'compare') {
+    delete ui.review[id];
+    delete ui.preview[id];
+    if (route.mr) ui.review[id] = route.mr;
+    else if (preview) ui.preview[id] = preview;
+    state.pending = route.view && { mr: route.mr, ...route.view };
+  }
+  saveUI();
+  showMessage('');
+
+  if (!loaded) {
+    refreshSide(project);
+    await selectProject(project);
+    return true;
+  }
+  if (route.section === 'compare') {
+    if (same) {
+      // MR sudah terbuka: cukup pindah tab tanpa memuat ulang.
+      const { pending } = state;
+      state.pending = null;
+      if (pending) await openView(pending);
+    } else {
+      leaveReview();
+    }
+  }
+  showTab(route.section);
+  return true;
+}
+
+// Menampilkan satu tab MR; commit diisi untuk tampilan satu commit.
+async function openView({ tab, commit }) {
+  if (commit) {
+    const found = [...state.cmp.commits, ...state.cmp.missing].find((c) => c.hash.startsWith(commit));
+    const token = state.token;
+    if (found) await showCommit(found);
+    if (token !== state.token || (found && state.range.commit?.hash === found.hash)) return;
+    switchTab('commits');
+    // setTimeout: agar tidak terhapus oleh pesan "Membuka MR…" yang baru dibersihkan setelah ini.
+    if (!found) setTimeout(() => showMessage(`Commit ${commit} tidak ada di MR ini.`, true));
+    return;
+  }
+  if (state.range.commit) showRange(state.cmp, null);
+  switchTab(tab);
 }
 
 async function selectProject(project) {
@@ -178,7 +289,7 @@ async function selectProject(project) {
   $('work').hidden = true;
   $('tagView').hidden = true;
   document.body.classList.remove('work-mode');
-  if (!project) return;
+  if (!project) return syncURL();
 
   if (ui.expanded[project.id] && !project.missing) refreshSide(project);
   $('projectName').textContent = project.name;
@@ -253,9 +364,11 @@ async function showReviewList() {
   leaveReview();
   delete ui.review[state.project.id];
   delete ui.preview[state.project.id];
+  state.pending = null;
   saveUI();
   renderProjects();
   $('reviewPanel').hidden = false;
+  syncURL();
   $('reviewList').replaceChildren(el('div', { class: 'muted' }, 'Memuat…'));
   try {
     const list = await api('reviews', { project: state.project.id });
@@ -300,6 +413,15 @@ function renderReviewList() {
 /* ---------- Satu MR ---------- */
 
 function showReview(review) {
+  // Memuat ulang MR yang sama (Fetch, Merge) tetap di tab semula.
+  const old = state.review;
+  const keep = state.view && old.id === review.id && old.source === review.source && old.target === review.target
+    ? { tab: state.view, commit: state.view === 'files' ? state.range.commit?.hash : undefined }
+    : null;
+  const { pending } = state;
+  const wanted = pending && (!pending.mr || pending.mr === review.id) ? pending : keep;
+  state.pending = null;
+  state.view = null;
   state.review = review;
   state.cmp = review.snapshot;
   state.labels = { source: review.source, target: review.target };
@@ -318,14 +440,13 @@ function showReview(review) {
   $('mode').value = review.mode;
   $('reviewPanel').hidden = true;
   $('result').hidden = false;
-  syncURL();
   renderReviewBar();
   renderSummary();
   renderCommits();
   $('fileFilter').value = '';
   renderNotes();
   showRange(state.cmp, null);
-  switchTab(getNotes().length ? 'overview' : 'files');
+  openView(wanted || { tab: getNotes().length ? 'overview' : 'files' });
 }
 
 function renderReviewBar() {
@@ -358,6 +479,7 @@ async function openReview(id) {
   // MR sudah tidak ada (misalnya dihapus): kembali ke daftar.
   if (!state.review && ui.review[state.project?.id] === id) {
     const error = $('message').textContent;
+    history.replaceState(null, '', '/');
     await showReviewList();
     showMessage(error, true);
   }
@@ -507,7 +629,8 @@ $('fetchBtn').onclick = async () => {
   else runCompare();
 };
 
-const shareURL = () => `${location.origin}/mr/${state.review.id}.md`;
+// Link tab yang sedang dibuka. Browser mendapat halamannya, curl mendapat Markdown.
+const shareURL = () => location.origin + currentPath();
 
 async function copyText(text, done) {
   try {
@@ -519,7 +642,7 @@ async function copyText(text, done) {
 }
 
 $('copyLinkBtn').onclick = () => copyText(shareURL(), `✓ Link disalin: ${shareURL()}`);
-$('copyMrBtn').onclick = () => copyText(fetch(shareURL()).then(async (res) => {
+$('copyMrBtn').onclick = () => copyText(fetch(`/mr/${state.review.id}.md`).then(async (res) => {
   const body = await res.text();
   if (!res.ok) throw new Error(body);
   return body;
@@ -585,7 +708,6 @@ $('doneBtn').onclick = async () => {
 /* ---------- Start ---------- */
 
 async function start() {
-  const shared = Number(location.pathname.match(/^\/mr\/(\d+)$/)?.[1]);
   try {
     await importOldData();
     await loadProjects();
@@ -595,21 +717,17 @@ async function start() {
     if (fromCLI) {
       history.replaceState(null, '', location.pathname);
       initial = await addProject(fromCLI);
+    } else if (await openRoute()) {
+      return;
     }
-    if (shared) {
-      const { project } = await api('review/project', { id: shared });
-      const owner = projects.find((p) => p.id === project);
-      if (owner) {
-        initial = owner;
-        ui.tabs[project] = 'compare';
-        ui.review[project] = shared;
-        ui.expanded[project] = true;
-        delete ui.preview[project];
-      }
-    }
+    history.replaceState(null, '', '/');
     await selectProject(initial || null);
   } catch (err) {
+    // Alamat menunjuk MR yang sudah tidak ada: buka posisi terakhir.
+    history.replaceState(null, '', '/');
+    await selectProject(projects.find((p) => p.id === ui.project) || projects[0] || null);
     showMessage(err.message, true);
   }
 }
+window.onpopstate = () => openRoute().catch((err) => showMessage(err.message, true));
 start();

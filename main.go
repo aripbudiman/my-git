@@ -204,7 +204,14 @@ func newServer(store *Store) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	mux.HandleFunc("GET /mr/{id}", store.shareHandler(page))
+	share := store.shareHandler(page)
+	mux.HandleFunc("GET /mr/{id}", share)
+	mux.HandleFunc("GET /mr/{id}/{view...}", share)
+	// Route menu lainnya diurus oleh JavaScript, server cukup mengirim aplikasinya.
+	mux.HandleFunc("GET /project/{path...}", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write(page)
+	})
 	return localOnly(mux), nil
 }
 

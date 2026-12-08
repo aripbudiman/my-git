@@ -2,6 +2,7 @@ package main
 
 // Link per MR: http://127.0.0.1:7878/mr/<id>. Browser mendapat aplikasinya,
 // sedangkan curl atau AI mendapat isi MR sebagai teks Markdown (juga di /mr/<id>.md).
+// Tab MR punya alamat sendiri, misalnya /mr/<id>/perubahan.
 
 import (
 	"context"
@@ -62,6 +63,7 @@ func (s *Store) markdown(ctx context.Context, id int64, only, base string) (stri
 	fmt.Fprintf(&b, "- Repository: `%s`\n", repo)
 	fmt.Fprintf(&b, "- Perubahan dari `%s` yang akan masuk ke `%s` (status: %s)\n", r.Source, r.Target, r.Status)
 	fmt.Fprintf(&b, "- Commit diff: `git -C %s diff %s %s`\n", repo, c.From, c.To)
+	fmt.Fprintf(&b, "- Komentar per baris di browser: %s/mr/%d/perubahan (klik nomor baris)\n", base, r.ID)
 	if r.Notice != "" {
 		fmt.Fprintf(&b, "- Catatan: %s\n", r.Notice)
 	}
